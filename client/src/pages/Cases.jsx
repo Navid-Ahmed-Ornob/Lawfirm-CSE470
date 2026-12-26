@@ -21,6 +21,9 @@ function CaseActions({ item, onSchedule, isClient }) {
                 💬 Message
             </Link>
             <Link to={`/cases/${item.case_id}/documents`} className="btn_approve btn_save">📂 Documents</Link>
+            <Link to={`/cases/${item.case_id}/fees`} className="btn_approve" style={{ background: '#14b8a6', color: '#0f172a', fontWeight: 600 }}>
+                💰 Fees
+            </Link>
             {BOOKABLE.includes(item.status) && (
                 <button type="button" className="btn_approve btn_receipt" onClick={() => onSchedule(item)}>
                     📅 Schedule
@@ -32,6 +35,59 @@ function CaseActions({ item, onSchedule, isClient }) {
                 </Link>
             )}
         </span>
+    );
+}
+
+function FeeAgreementModal({ caseInfo, feeTypes, busy, onClose, onSubmit }) {
+    const [feeType, setFeeType] = useState(feeTypes[0] || 'Fixed');
+    const [amount, setAmount] = useState('');
+    const [terms, setTerms] = useState('');
+
+    const submit = (e) => {
+        e.preventDefault();
+        onSubmit({ fee_type: feeType, amount: Number.parseFloat(amount), terms });
+    };
+
+    return (
+        <div className="modal_backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+            <div className="modal_box" role="dialog" aria-modal="true" aria-label="Propose Fee Agreement" style={{ maxWidth: 520 }}>
+                <div className="modal_head">
+                    <div>
+                        <h2>💰 Propose Fee Agreement</h2>
+                        <p>{caseInfo.title} · Client: <strong className="gold">{caseInfo.other_name}</strong></p>
+                    </div>
+                    <button type="button" className="modal_close" onClick={onClose} aria-label="Close">✕</button>
+                </div>
+                <form className="login_form" onSubmit={submit} style={{ padding: '0 24px 24px' }}>
+                    <div className="form_group">
+                        <label htmlFor="fee_type">Fee Structure</label>
+                        <select id="fee_type" value={feeType} onChange={(e) => setFeeType(e.target.value)} required>
+                            {feeTypes.map((type) => <option key={type} value={type}>{type}</option>)}
+                        </select>
+                    </div>
+                    <div className="form_group">
+                        <label htmlFor="fee_amount">Amount (৳)</label>
+                        <input id="fee_amount" type="number" min="1" step="0.01" placeholder="e.g., 25000"
+                            value={amount} onChange={(e) => setAmount(e.target.value)} required />
+                    </div>
+                    <div className="form_group">
+                        <label htmlFor="fee_terms">Terms & Conditions (optional)</label>
+                        <textarea id="fee_terms"
+                            placeholder="Explain what this fee covers, payment expectations, etc..."
+                            value={terms} onChange={(e) => setTerms(e.target.value)} />
+                    </div>
+                    <div className="info_box" style={{ marginBottom: 16 }}>
+                        The client must agree to these terms before the case officially starts. An invoice will be generated from this agreement once accepted.
+                    </div>
+                    <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+                        <button type="button" className="btn_primary btn_gray" onClick={onClose} disabled={busy}>Cancel</button>
+                        <button type="submit" className="btn_primary" disabled={busy}>
+                            {busy ? 'Sending…' : 'Send Fee Agreement'}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
     );
 }
 
@@ -70,8 +126,13 @@ function ClientCases({ data, onSchedule }) {
                                     <td><StatusBadge status={c.status} /></td>
                                     <td>
                                         {c.status === 'Pending' && <span className="dim">Waiting for the lawyer</span>}
-                                        {c.status === 'Rejected' && <span className="dim">Declined by the lawyer</span>}
-                                        {!['Pending', 'Rejected'].includes(c.status) && <CaseActions item={c} onSchedule={onSchedule} isClient={true} />}
+                                        {c.status === 'Awaiting Agreement' && (
+                                            <Link to={`/cases/${c.case_id}/fees`} className="btn_approve" style={{ background: '#d4a843', color: '#0f172a', fontWeight: 600 }}>
+                                                📝 Review Fee Agreement
+                                            </Link>
+                                        )}
+                                        {c.status === 'Rejected' && <span className="dim">Declined</span>}
+                                        {!['Pending', 'Awaiting Agreement', 'Rejected'].includes(c.status) && <CaseActions item={c} onSchedule={onSchedule} isClient={true} />}
                                     </td>
                                 </tr>
                             ))}
@@ -88,16 +149,32 @@ function ClientCases({ data, onSchedule }) {
 function PendingRequests({ data, reload }) {
     const toast = useToast();
     const [busyId, setBusyId] = useState(null);
+    const [accepting, setAccepting] = useState(null);
 
-    const respond = async (item, action) => {
-        const question = action === 'accept'
-            ? `Accept "${item.title}" from ${item.other_name}?`
-            : `Decline "${item.title}" from ${item.other_name}? This cannot be undone.`;
-        if (!window.confirm(question)) return;
+    const decline = async (item) => {
+        if (!window.confirm(`Decline "${item.title}" from ${item.other_name}? This cannot be undone.`)) return;
         setBusyId(item.case_id);
         try {
-            const result = await api.patch(`/cases/${item.case_id}/respond`, { action });
-            action === 'accept' ? toast.success(result.message) : toast.error(result.message);
+            const result = await api.patch(`/cases/${item.case_id}/respond`, { action: 'decline' });
+            toast.error(result.message);
+            reload();
+        } catch (err) {
+            toast.error(err.message);
+        } finally {
+            setBusyId(null);
+        }
+    };
+
+    const acceptWithFee = async (feeData) => {
+        if (!accepting) return;
+        setBusyId(accepting.case_id);
+        try {
+            const result = await api.patch(`/cases/${accepting.case_id}/respond`, {
+                action: 'accept',
+                ...feeData,
+            });
+            toast.success(result.message);
+            setAccepting(null);
             reload();
         } catch (err) {
             toast.error(err.message);
@@ -133,13 +210,22 @@ function PendingRequests({ data, reload }) {
                         <p className="case_description"><strong>What happened:</strong> {c.description}</p>
                         <div className="request_actions">
                             <button type="button" className="btn_primary" disabled={busyId === c.case_id || !data.isVerified}
-                                onClick={() => respond(c, 'accept')}>Accept</button>
+                                onClick={() => setAccepting(c)}>Accept & Set Fee</button>
                             <button type="button" className="btn_primary btn_gray" disabled={busyId === c.case_id}
-                                onClick={() => respond(c, 'decline')}>Decline</button>
+                                onClick={() => decline(c)}>Decline</button>
                         </div>
                     </div>
                 ))}
             </div>
+            {accepting && (
+                <FeeAgreementModal
+                    caseInfo={accepting}
+                    feeTypes={data.feeTypes || ['Fixed', 'Per Hearing', 'Per Appearance']}
+                    busy={busyId === accepting.case_id}
+                    onClose={() => setAccepting(null)}
+                    onSubmit={acceptWithFee}
+                />
+            )}
         </>
     );
 }
@@ -193,8 +279,22 @@ function LawyerCaseTable({ data, reload, onSchedule }) {
                             <td>{c.other_name}</td>
                             <td>{c.case_type}</td>
                             <td><StatusBadge status={c.status} /></td>
-                            <td><StatusForm key={c.status} item={c} statuses={data.statuses} onSave={saveStatus} /></td>
-                            <td><CaseActions item={c} onSchedule={onSchedule} isClient={false} /></td>
+                            <td>
+                                {c.status === 'Awaiting Agreement' ? (
+                                    <span className="dim">Waiting for client</span>
+                                ) : (
+                                    <StatusForm key={c.status} item={c} statuses={data.statuses} onSave={saveStatus} />
+                                )}
+                            </td>
+                            <td>
+                                {c.status === 'Awaiting Agreement' ? (
+                                    <Link to={`/cases/${c.case_id}/fees`} className="btn_approve" style={{ background: '#14b8a6', color: '#0f172a', fontWeight: 600 }}>
+                                        💰 View Agreement
+                                    </Link>
+                                ) : (
+                                    <CaseActions item={c} onSchedule={onSchedule} isClient={false} />
+                                )}
+                            </td>
                         </tr>
                     ))}
                 </tbody>

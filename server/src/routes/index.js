@@ -12,6 +12,8 @@ router.use('/admin', require('./adminRoutes'));
 router.use('/schedule', require('./scheduleRoutes'));
 router.use('/appointments', require('./appointmentRoutes'));
 router.use('/', require('./caseRoutes'));
+router.use('/', require('./feeAgreementRoutes')); // /cases/:caseId/fee-agreement
+router.use('/', require('./expenseRoutes')); // /cases/:caseId/expenses, /expenses/:expenseId/...
 router.use('/tasks', require('./taskRoutes'));
 router.use('/messages', require('./messageRoutes'));
 router.use('/reviews', require('./reviewRoutes'));

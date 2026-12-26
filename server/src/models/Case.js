@@ -51,10 +51,12 @@ const Case = {
         return db.query(
             `SELECT c.case_id, c.title, c.case_type, c.description,
                     c.incident_date, c.parties_involved, c.desired_outcome,
-                    c.status, c.created_at, u.full_name AS other_name
+                    c.status, c.created_at, u.full_name AS other_name,
+                    fa.fee_type, fa.amount AS fee_amount, fa.status AS agreement_status
              FROM cases c
              JOIN lawyers l ON c.lawyer_id = l.lawyer_id
              JOIN users u ON l.user_id = u.user_id
+             LEFT JOIN fee_agreements fa ON fa.case_id = c.case_id
              WHERE c.client_id = ?
              ORDER BY c.created_at DESC, c.case_id DESC`,
             [clientId]
@@ -101,10 +103,12 @@ const Case = {
     /** A lawyer's cases in the given statuses, with the client's name. */
     findByStatusForLawyer(lawyerId, statuses) {
         return db.query(
-            `SELECT c.case_id, c.title, c.case_type, c.status, cl.client_id, u.full_name AS other_name
+            `SELECT c.case_id, c.title, c.case_type, c.status, cl.client_id, u.full_name AS other_name,
+                    fa.fee_type, fa.amount AS fee_amount, fa.status AS agreement_status
              FROM cases c
              JOIN clients cl ON c.client_id = cl.client_id
              JOIN users u ON cl.user_id = u.user_id
+             LEFT JOIN fee_agreements fa ON fa.case_id = c.case_id
              WHERE c.lawyer_id = ? AND c.status IN (?)
              ORDER BY c.updated_at DESC`,
             [lawyerId, statuses]

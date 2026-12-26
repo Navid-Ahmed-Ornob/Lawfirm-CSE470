@@ -78,8 +78,8 @@ const messageController = {
                 throw new HttpError(404, 'Case not found or access denied.');
             }
 
-            if (['Pending', 'Rejected'].includes(caseInfo.status)) {
-                throw new HttpError(400, 'Messaging is only available after a case is accepted.');
+            if (['Pending', 'Awaiting Agreement', 'Rejected'].includes(caseInfo.status)) {
+                throw new HttpError(400, 'Messaging is only available after the case is accepted and the fee agreement is signed.');
             }
 
             const receiverId = caseInfo.other_user_id;

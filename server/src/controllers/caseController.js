@@ -1,11 +1,14 @@
 
+const db = require('../config/db');
 const Case = require('../models/Case');
 const Client = require('../models/Client');
+const FeeAgreement = require('../models/FeeAgreement');
 const Lawyer = require('../models/Lawyer');
 const Notification = require('../models/Notification');
+const ActivityLog = require('../models/ActivityLog');
 const HttpError = require('../utils/HttpError');
 const { currentClient, currentLawyer, toId } = require('../utils/profiles');
-const { DOCUMENT_CASE_STATUSES } = require('../utils/constants');
+const { DOCUMENT_CASE_STATUSES, FEE_TYPES } = require('../utils/constants');
 const { dayOfWeek, today } = require('../utils/dates');
 
 const CASE_CATEGORIES = ['Criminal Law', 'Family Law', 'Corporate Law', 'Civil Law', 'Tax Law', 'Property Law', 'Labor Law', 'Other'];
@@ -28,9 +31,9 @@ async function list(req, res) {
     const lawyer = await currentLawyer(req);
     const [pending, cases] = await Promise.all([
         Case.findPendingForLawyer(lawyer.lawyer_id),
-        Case.findByStatusForLawyer(lawyer.lawyer_id, DOCUMENT_CASE_STATUSES),
+        Case.findByStatusForLawyer(lawyer.lawyer_id, ['Awaiting Agreement', ...DOCUMENT_CASE_STATUSES]),
     ]);
-    res.json({ pending, cases, statuses: PROGRESS_STATUSES, isVerified: Boolean(lawyer.is_verified) });
+    res.json({ pending, cases, statuses: PROGRESS_STATUSES, feeTypes: FEE_TYPES, isVerified: Boolean(lawyer.is_verified) });
 }
 
 // POST /api/cases   (client)  body: { lawyer_id, title, case_type, description, incident_date, parties_involved, desired_outcome }
@@ -55,7 +58,7 @@ async function create(req, res) {
     if (!lawyer || !lawyer.is_verified) throw new HttpError(404, 'Lawyer not found.');
 
     const client = await currentClient(req);
-    await Case.create({
+    const caseId = await Case.create({
         client_id: client.client_id,
         lawyer_id: lawyerId,
         title,
@@ -72,6 +75,13 @@ async function create(req, res) {
         '/cases?tab=pending'
     );
 
+    await ActivityLog.record(req.session.user, {
+        action: 'case_created',
+        entityType: 'case',
+        entityId: caseId,
+        details: `Submitted case request "${title}" (${caseType}) to ${lawyer.full_name}`,
+    });
+
     res.status(201).json({ message: `Your case was sent to ${lawyer.full_name}. You'll be notified when they respond.` });
 }
 
@@ -83,7 +93,9 @@ async function lawyersCase(req) {
     return { lawyer, found };
 }
 
-// PATCH /api/cases/:caseId/respond   (lawyer)  body: { action: "accept" | "decline" }
+// PATCH /api/cases/:caseId/respond   (lawyer)
+//   accept:  { action: "accept", fee_type, amount, terms? }  -> creates fee agreement, status becomes "Awaiting Agreement"
+//   decline: { action: "decline" }                           -> status becomes "Rejected"
 async function respond(req, res) {
     const action = req.body.action;
     if (!['accept', 'decline'].includes(action)) throw new HttpError(400, 'Invalid action.');
@@ -95,16 +107,68 @@ async function respond(req, res) {
     }
 
     const accepted = action === 'accept';
-    await Case.updateStatus(found.case_id, accepted ? 'Accepted' : 'Rejected');
+    const clientUserId = await Client.getUserId(found.client_id);
+
+    if (accepted) {
+        const feeType = String(req.body.fee_type || '').trim();
+        const amount = Number.parseFloat(req.body.amount);
+        const terms = String(req.body.terms || '').trim();
+
+        if (!FEE_TYPES.includes(feeType)) {
+            throw new HttpError(400, 'Please choose a fee type (Fixed, Per Hearing, or Per Appearance).');
+        }
+        if (!Number.isFinite(amount) || amount <= 0) {
+            throw new HttpError(400, 'Please enter a valid fee amount greater than 0.');
+        }
+
+        const agreementId = await db.transaction(async (conn) => {
+            const id = await FeeAgreement.create(
+                {
+                    case_id: found.case_id,
+                    lawyer_id: lawyer.lawyer_id,
+                    client_id: found.client_id,
+                    fee_type: feeType,
+                    amount,
+                    terms: terms || null,
+                },
+                conn
+            );
+            await conn.query("UPDATE cases SET status = 'Awaiting Agreement' WHERE case_id = ?", [found.case_id]);
+            return id;
+        });
+
+        await Notification.push(
+            clientUserId,
+            `${req.session.user.full_name} accepted your case "${found.title}" and proposed a ${feeType} fee of ৳${amount.toFixed(2)}. Please review and agree to start the case.`,
+            `/cases/${found.case_id}/fees`
+        );
+
+        await ActivityLog.record(req.session.user, {
+            action: 'fee_agreement_proposed',
+            entityType: 'fee_agreement',
+            entityId: agreementId,
+            details: `Proposed ${feeType} fee of BDT ${amount.toFixed(2)} for "${found.title}"`,
+        });
+
+        return res.json({
+            message: 'Case accepted with fee agreement sent. Waiting for the client to agree before the case starts.',
+        });
+    }
+
+    await Case.updateStatus(found.case_id, 'Rejected');
     await Notification.push(
-        await Client.getUserId(found.client_id),
-        accepted
-            ? `${req.session.user.full_name} accepted your case "${found.title}". You can now book appointments and share documents.`
-            : `${req.session.user.full_name} declined your case "${found.title}".`,
+        clientUserId,
+        `${req.session.user.full_name} declined your case "${found.title}".`,
         '/cases'
     );
+    await ActivityLog.record(req.session.user, {
+        action: 'case_declined',
+        entityType: 'case',
+        entityId: found.case_id,
+        details: `Declined case request "${found.title}"`,
+    });
 
-    res.json({ message: accepted ? 'Case accepted. The client has been notified.' : 'Case declined. The client has been notified.' });
+    res.json({ message: 'Case declined. The client has been notified.' });
 }
 
 // PATCH /api/cases/:caseId/status   (lawyer)  body: { status }
@@ -113,16 +177,23 @@ async function updateStatus(req, res) {
     if (!PROGRESS_STATUSES.includes(status)) throw new HttpError(400, 'Invalid status.');
 
     const { found } = await lawyersCase(req);
-    if (['Pending', 'Rejected'].includes(found.status)) {
-        throw new HttpError(400, 'Accept the case request before changing its status.');
+    if (['Pending', 'Awaiting Agreement', 'Rejected'].includes(found.status)) {
+        throw new HttpError(400, 'The client must agree to the fee agreement before changing the case status.');
     }
 
+    const oldStatus = found.status;
     await Case.updateStatus(found.case_id, status);
     await Notification.push(
         await Client.getUserId(found.client_id),
         `Your case "${found.title}" is now: ${status}`,
         '/cases'
     );
+    await ActivityLog.record(req.session.user, {
+        action: 'case_status_changed',
+        entityType: 'case',
+        entityId: found.case_id,
+        details: `Changed status of "${found.title}" from ${oldStatus} to ${status}`,
+    });
     res.json({ message: 'Case status updated. The client has been notified.' });
 }
 
@@ -166,6 +237,13 @@ async function updateDetails(req, res) {
         court_name: court_name.trim(),
         case_number: case_number.trim(),
         case_type: case_type.trim(),
+    });
+
+    await ActivityLog.record(req.session.user, {
+        action: 'case_details_updated',
+        entityType: 'case',
+        entityId: caseId,
+        details: `Updated court details for "${found.title}" (${case_type.trim()}, ${court_name.trim()}, #${case_number.trim()})`,
     });
 
     res.json({ message: 'Case details updated successfully!' });

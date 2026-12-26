@@ -64,7 +64,7 @@ CREATE TABLE cases (
     opposing_party   VARCHAR(150) DEFAULT NULL,
     court_name      VARCHAR(200) DEFAULT NULL,
     case_number     VARCHAR(100) DEFAULT NULL,
-    status          ENUM('Pending','Accepted','Rejected','In Progress','Waiting for Documents','Scheduled for Hearing','Closed','Won','Lost') 
+    status          ENUM('Pending','Awaiting Agreement','Accepted','Rejected','In Progress','Waiting for Documents','Scheduled for Hearing','Closed','Won','Lost') 
                   NOT NULL DEFAULT 'Pending',
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -205,6 +205,100 @@ CREATE TABLE reviews (
 ) ENGINE=InnoDB;
 
 -- ============================================================
+-- FEE AGREEMENTS TABLE (Feature #16: Fee Agreement)
+-- Created when a lawyer accepts a case; client must agree before case starts
+-- ============================================================
+CREATE TABLE fee_agreements (
+    agreement_id  INT AUTO_INCREMENT PRIMARY KEY,
+    case_id       INT NOT NULL UNIQUE,
+    lawyer_id     INT NOT NULL,
+    client_id     INT NOT NULL,
+    fee_type      ENUM('Fixed','Per Hearing','Per Appearance') NOT NULL,
+    amount        DECIMAL(10,2) NOT NULL,
+    terms         TEXT DEFAULT NULL,
+    status        ENUM('Pending','Agreed','Declined') NOT NULL DEFAULT 'Pending',
+    responded_at  TIMESTAMP NULL DEFAULT NULL,
+    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE,
+    FOREIGN KEY (lawyer_id) REFERENCES lawyers(lawyer_id) ON DELETE CASCADE,
+    FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- CASE EXPENSES TABLE (Feature #17: Case Expenses)
+-- Extra costs paid by the lawyer on the client's behalf, with optional receipt
+-- ============================================================
+CREATE TABLE case_expenses (
+    expense_id    INT AUTO_INCREMENT PRIMARY KEY,
+    case_id       INT NOT NULL,
+    lawyer_id     INT NOT NULL,
+    title         VARCHAR(200) NOT NULL,
+    category      ENUM('Court Fee','Photocopy','Travel','Filing','Other') NOT NULL DEFAULT 'Other',
+    amount        DECIMAL(10,2) NOT NULL,
+    note          TEXT DEFAULT NULL,
+    receipt_path  VARCHAR(500) DEFAULT NULL,
+    receipt_name  VARCHAR(255) DEFAULT NULL,
+    expense_date  DATE NOT NULL,
+    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE,
+    FOREIGN KEY (lawyer_id) REFERENCES lawyers(lawyer_id) ON DELETE CASCADE,
+    INDEX idx_expenses_case (case_id)
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- INVOICES & INVOICE ITEMS (generated from fee agreement + expenses)
+-- Read-only invoice summary until payment processing (#6) is implemented
+-- ============================================================
+CREATE TABLE invoices (
+    invoice_id    INT AUTO_INCREMENT PRIMARY KEY,
+    case_id       INT NOT NULL UNIQUE,
+    agreement_id  INT DEFAULT NULL,
+    client_id     INT NOT NULL,
+    lawyer_id     INT NOT NULL,
+    total_amount  DECIMAL(10,2) NOT NULL DEFAULT 0.00,
+    status        ENUM('Unpaid','Partially Paid','Paid') NOT NULL DEFAULT 'Unpaid',
+    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE,
+    FOREIGN KEY (agreement_id) REFERENCES fee_agreements(agreement_id) ON DELETE SET NULL,
+    FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE CASCADE,
+    FOREIGN KEY (lawyer_id) REFERENCES lawyers(lawyer_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+CREATE TABLE invoice_items (
+    item_id       INT AUTO_INCREMENT PRIMARY KEY,
+    invoice_id    INT NOT NULL,
+    item_type     ENUM('Fee','Expense') NOT NULL,
+    description   VARCHAR(255) NOT NULL,
+    amount        DECIMAL(10,2) NOT NULL,
+    expense_id    INT DEFAULT NULL,
+    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
+    FOREIGN KEY (expense_id) REFERENCES case_expenses(expense_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- ACTIVITY LOGS TABLE (Feature #25: Activity History)
+-- Records important actions with user name, role and timestamp for admins
+-- ============================================================
+CREATE TABLE activity_logs (
+    log_id        INT AUTO_INCREMENT PRIMARY KEY,
+    user_id       INT DEFAULT NULL,
+    user_name     VARCHAR(100) NOT NULL,
+    user_role     ENUM('client','lawyer','admin') NOT NULL,
+    action        VARCHAR(100) NOT NULL,
+    entity_type   VARCHAR(50) NOT NULL,
+    entity_id     INT DEFAULT NULL,
+    details       VARCHAR(500) DEFAULT NULL,
+    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE SET NULL,
+    INDEX idx_activity_created (created_at),
+    INDEX idx_activity_action (action),
+    INDEX idx_activity_entity (entity_type, entity_id),
+    INDEX idx_activity_user (user_id)
+) ENGINE=InnoDB;
+
+-- ============================================================
 -- SAMPLE DATA
 -- ============================================================
 
@@ -303,4 +397,41 @@ INSERT INTO messages (case_id, sender_id, receiver_id, message, is_read) VALUES
  (SELECT user_id FROM users WHERE username = 'sarah_khan'),
  (SELECT user_id FROM users WHERE username = 'john_doe'),
  'Thank you John. I have reviewed the deed and we have a very strong case. Let us schedule an appointment next week.', 0);
+
+-- Sample fee agreement, invoice, expense and activity history for 'Property Dispute in Gulshan'
+INSERT INTO fee_agreements (case_id, lawyer_id, client_id, fee_type, amount, terms, status, responded_at) VALUES
+((SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1),
+ (SELECT lawyer_id FROM lawyers l JOIN users u ON l.user_id = u.user_id WHERE u.username = 'sarah_khan'),
+ (SELECT client_id FROM clients c JOIN users u ON c.user_id = u.user_id WHERE u.username = 'john_doe'),
+ 'Fixed', 25000.00, 'Covers consultation, document preparation, and High Court representation until judgment.', 'Agreed', NOW());
+
+INSERT INTO case_expenses (case_id, lawyer_id, title, category, amount, note, expense_date) VALUES
+((SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1),
+ (SELECT lawyer_id FROM lawyers l JOIN users u ON l.user_id = u.user_id WHERE u.username = 'sarah_khan'),
+ 'High Court Stamp & Filing Fee', 'Court Fee', 1500.00, 'Official filing stamp purchased at court registry.', CURDATE());
+
+INSERT INTO invoices (case_id, agreement_id, client_id, lawyer_id, total_amount, status) VALUES
+((SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1),
+ (SELECT agreement_id FROM fee_agreements WHERE case_id = (SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1) LIMIT 1),
+ (SELECT client_id FROM clients c JOIN users u ON c.user_id = u.user_id WHERE u.username = 'john_doe'),
+ (SELECT lawyer_id FROM lawyers l JOIN users u ON l.user_id = u.user_id WHERE u.username = 'sarah_khan'),
+ 26500.00, 'Unpaid');
+
+INSERT INTO invoice_items (invoice_id, item_type, description, amount, expense_id) VALUES
+((SELECT invoice_id FROM invoices WHERE case_id = (SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1) LIMIT 1),
+ 'Fee', 'Fixed fee agreement', 25000.00, NULL),
+((SELECT invoice_id FROM invoices WHERE case_id = (SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1) LIMIT 1),
+ 'Expense', 'Court Fee: High Court Stamp & Filing Fee', 1500.00,
+ (SELECT expense_id FROM case_expenses WHERE title = 'High Court Stamp & Filing Fee' LIMIT 1));
+
+INSERT INTO activity_logs (user_id, user_name, user_role, action, entity_type, entity_id, details) VALUES
+((SELECT user_id FROM users WHERE username = 'john_doe'), 'John Doe', 'client', 'fee_agreement_agreed', 'fee_agreement',
+ (SELECT agreement_id FROM fee_agreements WHERE case_id = (SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1) LIMIT 1),
+ 'Agreed to Fixed fee of BDT 25000.00 for "Property Dispute in Gulshan"'),
+((SELECT user_id FROM users WHERE username = 'sarah_khan'), 'Sarah Khan', 'lawyer', 'expense_added', 'expense',
+ (SELECT expense_id FROM case_expenses WHERE title = 'High Court Stamp & Filing Fee' LIMIT 1),
+ 'Added Court Fee expense "High Court Stamp & Filing Fee" (BDT 1500.00) to "Property Dispute in Gulshan"'),
+((SELECT user_id FROM users WHERE username = 'sarah_khan'), 'Sarah Khan', 'lawyer', 'case_status_changed', 'case',
+ (SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1),
+ 'Changed status of "Property Dispute in Gulshan" from Accepted to In Progress');
 

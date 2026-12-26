@@ -3,6 +3,7 @@ const Appointment = require('../models/Appointment');
 const Case = require('../models/Case');
 const Client = require('../models/Client');
 const Notification = require('../models/Notification');
+const ActivityLog = require('../models/ActivityLog');
 const HttpError = require('../utils/HttpError');
 const { currentClient, currentLawyer, toId } = require('../utils/profiles');
 const { SLOTS, BOOKABLE_CASE_STATUSES } = require('../utils/constants');
@@ -182,6 +183,13 @@ async function create(req, res) {
         );
     }
 
+    await ActivityLog.record(user, {
+        action: 'appointment_created',
+        entityType: 'appointment',
+        entityId: id,
+        details: `${user.role === 'lawyer' ? 'Scheduled' : 'Requested'} appointment on ${describe(date, slot)} for "${found.title}"`,
+    });
+
     res.status(201).json({
         message: user.role === 'lawyer'
             ? 'Appointment scheduled. Your client has been notified.'
@@ -207,6 +215,12 @@ async function updateStatus(req, res) {
     }
 
     await Appointment.updateStatusForLawyer(appointmentId, lawyer.lawyer_id, action.to);
+    await ActivityLog.record(req.session.user, {
+        action: 'appointment_status_changed',
+        entityType: 'appointment',
+        entityId: appointmentId,
+        details: `Changed appointment #${appointmentId} from ${appointment.status} to ${action.to}`,
+    });
     if (action.notify) {
         const slot = SLOTS.find((s) => s.id === Number(appointment.session_slot));
         await Notification.push(
@@ -241,6 +255,12 @@ async function reschedule(req, res) {
         `${req.session.user.full_name} moved your appointment to ${describe(date, slot)}.`,
         '/appointments'
     );
+    await ActivityLog.record(req.session.user, {
+        action: 'appointment_rescheduled',
+        entityType: 'appointment',
+        entityId: appointmentId,
+        details: `Rescheduled appointment #${appointmentId} to ${describe(date, slot)}`,
+    });
     res.json({ message: 'Appointment rescheduled. Your client has been notified.' });
 }
 

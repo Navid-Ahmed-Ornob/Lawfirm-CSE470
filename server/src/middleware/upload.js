@@ -52,6 +52,22 @@ const caseDocumentUpload = multer({
     fileFilter: extensionFilter(['pdf', 'doc', 'docx', 'jpg', 'jpeg', 'png', 'txt']),
 });
 
+// Case expense receipts. The case id comes from the URL (/api/cases/:caseId/expenses).
+const expenseReceiptUpload = multer({
+    storage: multer.diskStorage({
+        destination: (req, file, cb) => {
+            const dir = path.join(UPLOAD_ROOT, 'expenses', `case_${Number(req.params.caseId)}`);
+            fs.mkdirSync(dir, { recursive: true });
+            cb(null, dir);
+        },
+        filename: (req, file, cb) => {
+            cb(null, `receipt_${Date.now()}_${safeName(file.originalname)}`);
+        },
+    }),
+    limits: { fileSize: MAX_SIZE },
+    fileFilter: extensionFilter(['pdf', 'jpg', 'jpeg', 'png']),
+});
+
 /** Path stored in the database, relative to server/, e.g. "uploads/case_3/171_contract.pdf". */
 function storedPath(file) {
     return path.relative(path.join(UPLOAD_ROOT, '..'), file.path).split(path.sep).join('/');
@@ -65,4 +81,4 @@ function absolutePath(stored) {
     return full;
 }
 
-module.exports = { verificationUpload, caseDocumentUpload, storedPath, absolutePath, UPLOAD_ROOT };
+module.exports = { verificationUpload, caseDocumentUpload, expenseReceiptUpload, storedPath, absolutePath, UPLOAD_ROOT };

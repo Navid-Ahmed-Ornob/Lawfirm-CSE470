@@ -3,6 +3,7 @@ const fs = require('fs');
 const Case = require('../models/Case');
 const Document = require('../models/Document');
 const Notification = require('../models/Notification');
+const ActivityLog = require('../models/ActivityLog');
 const HttpError = require('../utils/HttpError');
 const { storedPath, absolutePath } = require('../middleware/upload');
 const { currentClient, currentLawyer, toId } = require('../utils/profiles');
@@ -61,7 +62,7 @@ async function upload(req, res) {
         throw new HttpError(400, 'Please choose a document type.');
     }
 
-    await Document.create({
+    const documentId = await Document.create({
         case_id: found.case_id,
         uploaded_by: req.session.user.user_id,
         document_type: documentType,
@@ -75,6 +76,13 @@ async function upload(req, res) {
         `${req.session.user.full_name} uploaded a document to "${found.title}".`,
         `/cases/${found.case_id}/documents`
     );
+
+    await ActivityLog.record(req.session.user, {
+        action: 'document_uploaded',
+        entityType: 'document',
+        entityId: documentId,
+        details: `Uploaded ${documentType} "${req.file.originalname}" to "${found.title}"`,
+    });
 
     res.status(201).json({ message: 'Document uploaded successfully!' });
 }
@@ -90,6 +98,13 @@ async function file(req, res) {
 
     const fullPath = absolutePath(doc.file_path);
     if (!fullPath || !fs.existsSync(fullPath)) throw new HttpError(404, 'File not found on the server.');
+
+    await ActivityLog.record(req.session.user, {
+        action: req.query.download ? 'document_downloaded' : 'document_viewed',
+        entityType: 'document',
+        entityId: doc.document_id,
+        details: `${req.query.download ? 'Downloaded' : 'Viewed'} "${doc.file_name}" in "${found.title}"`,
+    });
 
     if (req.query.download) {
         return res.download(fullPath, doc.file_name);
@@ -111,6 +126,13 @@ async function remove(req, res) {
     await Document.remove(doc.document_id);
     const fullPath = absolutePath(doc.file_path);
     if (fullPath) fs.unlink(fullPath, () => {});
+
+    await ActivityLog.record(req.session.user, {
+        action: 'document_deleted',
+        entityType: 'document',
+        entityId: doc.document_id,
+        details: `Deleted "${doc.file_name}" from case #${doc.case_id}`,
+    });
 
     res.json({ message: 'Document deleted.' });
 }
