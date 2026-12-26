@@ -3,7 +3,7 @@ import { Link, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import useApi from '../hooks/useApi';
 import { PageHeader, PageStatus } from '../components/ui';
-import { money } from '../utils/format';
+import { money, shortDate } from '../utils/format';
 
 /** Dashboard card; `badge` shows a red count (e.g. unread updates or pending requests). */
 function DashCard({ to, icon, title, badge, children }) {
@@ -38,7 +38,7 @@ function ClientDashboard({ user }) {
                     <DashCard to="/messages" icon="💬" title="In-App Messages" badge={badges.messages}>
                         Communicate directly and securely with your assigned lawyer.
                     </DashCard>
-                    <DashCard to="/reviews" icon="⭐" title="Ratings & Reviews">
+                    <DashCard to="/reviews" icon="⭐" title="Ratings & Reviews" badge={badges.reviews}>
                         Rate and review lawyers for your completed cases.
                     </DashCard>
                     <DashCard to="/appointments" icon="📅" title="Appointments" badge={badges.appointments}>
@@ -76,6 +76,24 @@ function LawyerDashboard({ user }) {
                             <div className="profile_item"><strong>Consultation Fee</strong><span>{money(data.profile.consultation_fee)}</span></div>
                         </div>
 
+                        {data.overdueTaskCount > 0 && (
+                            <div className="alert alert-error" style={{ marginBottom: 24 }}>
+                                <strong>
+                                    ⚠️ You have {data.overdueTaskCount} overdue {data.overdueTaskCount === 1 ? 'task' : 'tasks'}:
+                                </strong>
+                                <ul style={{ margin: '8px 0 10px 20px', lineHeight: 1.6 }}>
+                                    {data.overdueTasks.map((task) => (
+                                        <li key={task.task_id}>
+                                            <strong>{task.task_title}</strong> ({task.case_title}) — due {shortDate(task.due_date)}
+                                        </li>
+                                    ))}
+                                </ul>
+                                <Link to="/tasks" style={{ color: '#fecaca', textDecoration: 'underline', fontWeight: 600 }}>
+                                    Go to Case Tasks →
+                                </Link>
+                            </div>
+                        )}
+
                         <div className="dashboard_grid">
                             <DashCard to="/cases?tab=pending" icon="📥" title="Pending Approval" badge={data.pendingCount}>
                                 Accept or decline new case requests from clients.
@@ -86,7 +104,7 @@ function LawyerDashboard({ user }) {
                             <DashCard to="/messages" icon="💬" title="In-App Messages" badge={data.badges.messages}>
                                 Message clients directly regarding active case progress.
                             </DashCard>
-                            <DashCard to="/reviews" icon="⭐" title="Ratings & Reviews">
+                            <DashCard to="/reviews" icon="⭐" title="Ratings & Reviews" badge={data.badges.reviews}>
                                 View client ratings, breakdown, and feedback on completed cases.
                             </DashCard>
                             <DashCard to="/schedule" icon="⏰" title="My Schedule">
@@ -99,7 +117,7 @@ function LawyerDashboard({ user }) {
                                 Upload and manage documents for your cases.
                             </DashCard>
 
-                            <DashCard to="/tasks" icon="✅" title="Case Tasks">
+                            <DashCard to="/tasks" icon="✅" title="Case Tasks" badge={data.overdueTaskCount}>
                                 Create tasks, track deadlines, and monitor overdue work.
                             </DashCard>
                         </div>

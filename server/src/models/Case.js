@@ -33,11 +33,11 @@ const Case = {
     },
 
     /** A new case request from a client to a lawyer (starts as Pending). */
-    async create({ client_id, lawyer_id, title, description, case_type }) {
+    async create({ client_id, lawyer_id, title, description, case_type, incident_date = null, parties_involved = null, desired_outcome = null }) {
         const result = await db.query(
-            `INSERT INTO cases (client_id, lawyer_id, title, description, case_type, status)
-             VALUES (?, ?, ?, ?, ?, 'Pending')`,
-            [client_id, lawyer_id, title, description, case_type]
+            `INSERT INTO cases (client_id, lawyer_id, title, description, case_type, incident_date, parties_involved, desired_outcome, status)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'Pending')`,
+            [client_id, lawyer_id, title, description, case_type, incident_date, parties_involved, desired_outcome]
         );
         return result.insertId;
     },
@@ -49,7 +49,9 @@ const Case = {
     /** Every case a client has submitted, newest first, with the lawyer's name. */
     findAllForClient(clientId) {
         return db.query(
-            `SELECT c.case_id, c.title, c.case_type, c.description, c.status, c.created_at, u.full_name AS other_name
+            `SELECT c.case_id, c.title, c.case_type, c.description,
+                    c.incident_date, c.parties_involved, c.desired_outcome,
+                    c.status, c.created_at, u.full_name AS other_name
              FROM cases c
              JOIN lawyers l ON c.lawyer_id = l.lawyer_id
              JOIN users u ON l.user_id = u.user_id
@@ -62,7 +64,9 @@ const Case = {
     /** Case requests a lawyer has not answered yet, oldest first. */
     findPendingForLawyer(lawyerId) {
         return db.query(
-            `SELECT c.case_id, c.title, c.case_type, c.description, c.created_at, u.full_name AS other_name
+            `SELECT c.case_id, c.title, c.case_type, c.description,
+                    c.incident_date, c.parties_involved, c.desired_outcome,
+                    c.created_at, u.full_name AS other_name
              FROM cases c
              JOIN clients cl ON c.client_id = cl.client_id
              JOIN users u ON cl.user_id = u.user_id
@@ -108,21 +112,23 @@ const Case = {
     },
 
     /** Update court and opposing-party information for a case. */
-updateDetails(caseId, details) {
-    return db.query(
-        `UPDATE cases
-         SET opposing_party = ?,
-             court_name = ?,
-             case_number = ?
-         WHERE case_id = ?`,
-        [
-            details.opposing_party,
-            details.court_name,
-            details.case_number,
-            caseId
-        ]
-    );
-},
+    updateDetails(caseId, details) {
+        return db.query(
+            `UPDATE cases
+             SET opposing_party = ?,
+                 court_name = ?,
+                 case_number = ?,
+                 case_type = ?
+             WHERE case_id = ?`,
+            [
+                details.opposing_party,
+                details.court_name,
+                details.case_number,
+                details.case_type,
+                caseId
+            ]
+        );
+    },
 
     countByStatus() {
         return db.query('SELECT status, COUNT(*) AS count FROM cases GROUP BY status');

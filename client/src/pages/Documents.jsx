@@ -5,6 +5,7 @@ import api from '../api/client';
 import { useToast } from '../context/ToastContext';
 import useApi from '../hooks/useApi';
 import { PageHeader, PageStatus } from '../components/ui';
+import { CASE_CATEGORIES } from '../utils/constants';
 import { fileSize, shortDate } from '../utils/format';
 
 const IMAGE_TYPES = ['jpg', 'jpeg', 'png', 'gif'];
@@ -40,6 +41,7 @@ export default function Documents() {
         opposing_party: '',
         court_name: '',
         case_number: '',
+        case_type: '',
     });
 
     useEffect(() => {
@@ -48,6 +50,7 @@ export default function Documents() {
                 opposing_party: data.case.opposing_party || '',
                 court_name: data.case.court_name || '',
                 case_number: data.case.case_number || '',
+                case_type: data.case.case_type || '',
             });
         }
     }, [data]);
@@ -152,12 +155,26 @@ export default function Documents() {
                                             />
                                         </div>
 
+                                        <div className="form_group">
+                                            <label htmlFor="case_type">Case Type</label>
+                                            <select
+                                                id="case_type"
+                                                value={details.case_type}
+                                                onChange={(e) => setDetails({ ...details, case_type: e.target.value })}
+                                                required
+                                            >
+                                                <option value="">Select Category...</option>
+                                                {CASE_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                                            </select>
+                                        </div>
+
                                         <button type="submit" disabled={savingDetails}>
                                             {savingDetails ? 'Saving…' : 'Save Case Details'}
                                         </button>
                                     </form>
                                 ) : (
                                     <div>
+                                        <p><strong>Case Type:</strong> {data.case.case_type || 'Not provided yet'}</p>
                                         <p><strong>Opposing Party:</strong> {data.case.opposing_party || 'Not provided yet'}</p>
                                         <p><strong>Court Name:</strong> {data.case.court_name || 'Not provided yet'}</p>
                                         <p><strong>Case Number:</strong> {data.case.case_number || 'Not provided yet'}</p>

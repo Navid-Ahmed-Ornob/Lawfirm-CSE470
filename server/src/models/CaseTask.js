@@ -16,6 +16,19 @@ const CaseTask = {
         );
     },
 
+    findOverdueByLawyer(lawyerId) {
+        return db.query(
+            `SELECT t.task_id, t.case_id, t.task_title, t.due_date, c.title AS case_title
+             FROM case_tasks t
+             JOIN cases c ON t.case_id = c.case_id
+             WHERE t.lawyer_id = ?
+               AND t.status = 'Pending'
+               AND t.due_date < CURDATE()
+             ORDER BY t.due_date ASC`,
+            [lawyerId]
+        );
+    },
+
     create(task) {
         return db.query(
             `INSERT INTO case_tasks

@@ -1,5 +1,6 @@
 // Controller: admin actions (lawyer verification).
 const Lawyer = require('../models/Lawyer');
+const Notification = require('../models/Notification');
 const HttpError = require('../utils/HttpError');
 const { absolutePath } = require('../middleware/upload');
 const { toId } = require('../utils/profiles');
@@ -15,6 +16,14 @@ async function setVerification(req, res) {
     const approved = action === 'approve';
     const updated = await Lawyer.setVerification(lawyerId, approved, req.session.user.user_id);
     if (!updated) throw new HttpError(404, 'Lawyer not found.');
+
+    await Notification.push(
+        await Lawyer.getUserId(lawyerId),
+        approved
+            ? 'Your lawyer profile has been verified. You can now accept cases.'
+            : 'Your lawyer profile has been rejected. Please contact the admin for clarification.',
+        '/dashboard'
+    );
 
     res.json({ message: approved ? 'Lawyer verified.' : 'Lawyer rejected.' });
 }

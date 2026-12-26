@@ -126,8 +126,11 @@ function PendingRequests({ data, reload }) {
                             <p><strong>Client:</strong> {c.other_name}</p>
                             <p><strong>Category:</strong> {c.case_type}</p>
                             <p><strong>Submitted:</strong> {shortDate(c.created_at)}</p>
+                            {c.incident_date && <p><strong>When it happened:</strong> {shortDate(c.incident_date)}</p>}
+                            {c.parties_involved && <p><strong>Who is involved:</strong> {c.parties_involved}</p>}
+                            {c.desired_outcome && <p><strong>Desired result:</strong> {c.desired_outcome}</p>}
                         </div>
-                        <p className="case_description">{c.description}</p>
+                        <p className="case_description"><strong>What happened:</strong> {c.description}</p>
                         <div className="request_actions">
                             <button type="button" className="btn_primary" disabled={busyId === c.case_id || !data.isVerified}
                                 onClick={() => respond(c, 'accept')}>Accept</button>

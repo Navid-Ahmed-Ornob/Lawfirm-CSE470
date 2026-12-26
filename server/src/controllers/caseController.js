@@ -6,6 +6,7 @@ const Notification = require('../models/Notification');
 const HttpError = require('../utils/HttpError');
 const { currentClient, currentLawyer, toId } = require('../utils/profiles');
 const { DOCUMENT_CASE_STATUSES } = require('../utils/constants');
+const { dayOfWeek, today } = require('../utils/dates');
 
 const CASE_CATEGORIES = ['Criminal Law', 'Family Law', 'Corporate Law', 'Civil Law', 'Tax Law', 'Property Law', 'Labor Law', 'Other'];
 
@@ -32,22 +33,38 @@ async function list(req, res) {
     res.json({ pending, cases, statuses: PROGRESS_STATUSES, isVerified: Boolean(lawyer.is_verified) });
 }
 
-// POST /api/cases   (client)  body: { lawyer_id, title, case_type, description }
+// POST /api/cases   (client)  body: { lawyer_id, title, case_type, description, incident_date, parties_involved, desired_outcome }
 async function create(req, res) {
     const lawyerId = toId(req.body.lawyer_id);
     const title = String(req.body.title || '').trim();
     const caseType = String(req.body.case_type || '').trim();
     const description = String(req.body.description || '').trim();
+    const incidentDate = String(req.body.incident_date || '').trim();
+    const partiesInvolved = String(req.body.parties_involved || '').trim();
+    const desiredOutcome = String(req.body.desired_outcome || '').trim();
 
-    if (!lawyerId || !title || !caseType || !description) throw new HttpError(400, 'Please fill in all fields.');
+    if (!lawyerId || !title || !caseType || !description || !incidentDate || !partiesInvolved || !desiredOutcome) {
+        throw new HttpError(400, 'Please fill in all fields.');
+    }
     if (!CASE_CATEGORIES.includes(caseType)) throw new HttpError(400, 'Please choose a valid case category.');
     if (title.length > 200) throw new HttpError(400, 'The case title is too long (max 200 characters).');
+    if (!dayOfWeek(incidentDate)) throw new HttpError(400, 'Please provide a valid incident date.');
+    if (incidentDate > today()) throw new HttpError(400, 'The incident date cannot be in the future.');
 
     const lawyer = await Lawyer.findPublicById(lawyerId);
     if (!lawyer || !lawyer.is_verified) throw new HttpError(404, 'Lawyer not found.');
 
     const client = await currentClient(req);
-    await Case.create({ client_id: client.client_id, lawyer_id: lawyerId, title, description, case_type: caseType });
+    await Case.create({
+        client_id: client.client_id,
+        lawyer_id: lawyerId,
+        title,
+        description,
+        case_type: caseType,
+        incident_date: incidentDate,
+        parties_involved: partiesInvolved,
+        desired_outcome: desiredOutcome,
+    });
 
     await Notification.push(
         await Lawyer.getUserId(lawyerId),
@@ -109,7 +126,7 @@ async function updateStatus(req, res) {
     res.json({ message: 'Case status updated. The client has been notified.' });
 }
 
-// PUT /api/cases/:caseId/details
+// PATCH /api/cases/:caseId/details
 async function updateDetails(req, res) {
     const caseId = toId(req.params.caseId);
 
@@ -125,23 +142,30 @@ async function updateDetails(req, res) {
         throw new HttpError(404, 'Case not found.');
     }
 
-    const { opposing_party, court_name, case_number } = req.body;
+    const { opposing_party, court_name, case_number, case_type } = req.body;
 
     if (
         typeof opposing_party !== 'string' ||
         typeof court_name !== 'string' ||
         typeof case_number !== 'string' ||
+        typeof case_type !== 'string' ||
         !opposing_party.trim() ||
         !court_name.trim() ||
-        !case_number.trim()
+        !case_number.trim() ||
+        !case_type.trim()
     ) {
         throw new HttpError(400, 'Please fill in all case details.');
+    }
+
+    if (!CASE_CATEGORIES.includes(case_type.trim())) {
+        throw new HttpError(400, 'Please choose a valid case category.');
     }
 
     await Case.updateDetails(caseId, {
         opposing_party: opposing_party.trim(),
         court_name: court_name.trim(),
-        case_number: case_number.trim()
+        case_number: case_number.trim(),
+        case_type: case_type.trim(),
     });
 
     res.json({ message: 'Case details updated successfully!' });

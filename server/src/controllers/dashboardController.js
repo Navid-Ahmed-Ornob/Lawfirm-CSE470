@@ -1,5 +1,6 @@
 // Controller: data for the lawyer and admin dashboards.
 const Case = require('../models/Case');
+const CaseTask = require('../models/CaseTask');
 const Lawyer = require('../models/Lawyer');
 const Notification = require('../models/Notification');
 const { currentLawyer } = require('../utils/profiles');
@@ -19,13 +20,16 @@ async function clientDashboard(req, res) {
 // GET /api/dashboard/lawyer
 async function lawyerDashboard(req, res) {
     const lawyer = await currentLawyer(req);
-    const [pendingCount, badges] = await Promise.all([
+    const [pendingCount, badges, overdueTasks] = await Promise.all([
         Case.countPendingForLawyer(lawyer.lawyer_id),
         Notification.unreadBySection(req.session.user.user_id),
+        CaseTask.findOverdueByLawyer(lawyer.lawyer_id),
     ]);
     res.json({
         pendingCount,
         badges,
+        overdueTasks,
+        overdueTaskCount: overdueTasks.length,
         profile: {
             specialization: lawyer.specialization,
             location: lawyer.location,
