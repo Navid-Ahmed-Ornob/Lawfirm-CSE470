@@ -6,6 +6,7 @@ const Invoice = require('../models/Invoice');
 const Lawyer = require('../models/Lawyer');
 const Notification = require('../models/Notification');
 const ActivityLog = require('../models/ActivityLog');
+const Payment = require('../models/Payment');
 const HttpError = require('../utils/HttpError');
 const { toId } = require('../utils/profiles');
 
@@ -21,7 +22,10 @@ async function show(req, res) {
         FeeAgreement.findByCaseId(caseId),
         Invoice.findByCaseId(caseId),
     ]);
-    const items = invoice ? await Invoice.findItems(invoice.invoice_id) : [];
+    const [items, payments] = await Promise.all([
+        invoice ? Invoice.findItems(invoice.invoice_id) : [],
+        invoice ? Payment.findByInvoice(invoice.invoice_id) : [],
+    ]);
 
     res.json({
         userRole: req.session.user.role,
@@ -33,8 +37,9 @@ async function show(req, res) {
             other_name: found.other_name,
         },
         agreement: agreement ? { ...agreement, amount: Number(agreement.amount) } : null,
-        invoice: invoice ? { ...invoice, total_amount: Number(invoice.total_amount) } : null,
+        invoice: invoice || null,
         items: items.map((item) => ({ ...item, amount: Number(item.amount) })),
+        payments: payments.map((p) => ({ ...p, amount: Number(p.amount) })),
     });
 }
 

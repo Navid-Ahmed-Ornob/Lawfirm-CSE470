@@ -58,6 +58,7 @@ export default function Landing() {
                     </p>
                     <div className="hero_actions">
                         <Link to="/register" className="btn_hero_primary">Find a Lawyer</Link>
+                        <Link to="/leaderboard" className="btn_hero_secondary">View Leaderboard</Link>
                         <Link to="/login" className="btn_hero_secondary">Sign In</Link>
                     </div>
                     <div className="hero_stats">

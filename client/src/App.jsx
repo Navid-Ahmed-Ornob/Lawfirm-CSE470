@@ -19,6 +19,9 @@ import RequestCase from './pages/RequestCase';
 import CaseFees from './pages/CaseFees';
 import Messages from './pages/Messages';
 import Reviews from './pages/Reviews';
+import Leaderboard from './pages/Leaderboard';
+import Billing from './pages/Billing';
+import InvoicePrint from './pages/InvoicePrint';
 
 function NotFound() {
     return (
@@ -40,6 +43,7 @@ export default function App() {
                 <Route path="/" element={<Landing />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/register" element={<Register />} />
+                <Route path="/leaderboard" element={<Leaderboard />} />
 
                 {/* Client and lawyer */}
                 <Route element={<ProtectedRoute roles={['client', 'lawyer']} />}>
@@ -47,10 +51,16 @@ export default function App() {
                     <Route path="/documents" element={<DocumentCases />} />
                     <Route path="/cases/:caseId/documents" element={<Documents />} />
                     <Route path="/cases/:caseId/fees" element={<CaseFees />} />
+                    <Route path="/billing" element={<Billing />} />
                     <Route path="/appointments" element={<Appointments />} />
                     <Route path="/cases" element={<Cases />} />
                     <Route path="/messages" element={<Messages />} />
                     <Route path="/reviews" element={<Reviews />} />
+                </Route>
+
+                {/* Printable invoice (client, lawyer, or admin) */}
+                <Route element={<ProtectedRoute roles={['client', 'lawyer', 'admin']} />}>
+                    <Route path="/billing/invoices/:invoiceId" element={<InvoicePrint />} />
                 </Route>
 
                 {/* Client only */}

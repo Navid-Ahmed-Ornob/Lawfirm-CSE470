@@ -32,8 +32,14 @@ function ClientDashboard({ user }) {
                     <DashCard to="/lawyers" icon="🔍" title="Find a Lawyer">
                         Choose a verified lawyer and submit your case to them.
                     </DashCard>
+                    <DashCard to="/leaderboard" icon="🏆" title="Lawyer Leaderboard">
+                        See top-rated lawyers ranked by client reviews and completed cases.
+                    </DashCard>
                     <DashCard to="/cases" icon="📋" title="My Cases" badge={badges.cases}>
                         Track your case requests and see when a lawyer accepts them.
+                    </DashCard>
+                    <DashCard to="/billing" icon="💳" title="Billing & Payments" badge={badges.billing}>
+                        View invoices, pay in full or by installment, and print receipts.
                     </DashCard>
                     <DashCard to="/messages" icon="💬" title="In-App Messages" badge={badges.messages}>
                         Communicate directly and securely with your assigned lawyer.
@@ -100,6 +106,12 @@ function LawyerDashboard({ user }) {
                             </DashCard>
                             <DashCard to="/cases" icon="📋" title="My Cases" badge={data.badges.cases}>
                                 Update the status of the cases you have accepted.
+                            </DashCard>
+                            <DashCard to="/billing" icon="💳" title="Billing & Payments" badge={data.badges.billing}>
+                                Manage invoices, track installments, and monitor earnings.
+                            </DashCard>
+                            <DashCard to="/leaderboard" icon="🏆" title="Leaderboard">
+                                View top-performing verified lawyers and win rates.
                             </DashCard>
                             <DashCard to="/messages" icon="💬" title="In-App Messages" badge={data.badges.messages}>
                                 Message clients directly regarding active case progress.

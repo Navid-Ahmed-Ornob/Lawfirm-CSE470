@@ -116,6 +116,7 @@ CREATE TABLE documents (
     file_name     VARCHAR(255) NOT NULL,
     file_path     VARCHAR(500) NOT NULL,
     file_size     INT DEFAULT 0,
+    visibility    ENUM('Shared','Private') NOT NULL DEFAULT 'Shared',
     uploaded_at   TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE,
     FOREIGN KEY (uploaded_by) REFERENCES users(user_id) ON DELETE CASCADE
@@ -257,6 +258,7 @@ CREATE TABLE invoices (
     lawyer_id     INT NOT NULL,
     total_amount  DECIMAL(10,2) NOT NULL DEFAULT 0.00,
     status        ENUM('Unpaid','Partially Paid','Paid') NOT NULL DEFAULT 'Unpaid',
+    due_date      DATE DEFAULT NULL,
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE,
@@ -275,6 +277,51 @@ CREATE TABLE invoice_items (
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
     FOREIGN KEY (expense_id) REFERENCES case_expenses(expense_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- PAYMENTS TABLE (Feature #6: Payment and Billing System)
+-- Supports full and partial (installment) payments with history
+-- ============================================================
+CREATE TABLE payments (
+    payment_id     INT AUTO_INCREMENT PRIMARY KEY,
+    invoice_id     INT NOT NULL,
+    case_id        INT NOT NULL,
+    client_id      INT NOT NULL,
+    amount         DECIMAL(10,2) NOT NULL,
+    payment_method ENUM('Card','Bank Transfer','Mobile Banking','Cash') NOT NULL DEFAULT 'Card',
+    reference_no   VARCHAR(100) DEFAULT NULL,
+    note           VARCHAR(255) DEFAULT NULL,
+    paid_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (invoice_id) REFERENCES invoices(invoice_id) ON DELETE CASCADE,
+    FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE,
+    FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE CASCADE,
+    INDEX idx_payments_invoice (invoice_id, paid_at),
+    INDEX idx_payments_client (client_id)
+) ENGINE=InnoDB;
+
+-- ============================================================
+-- DOCUMENT REQUESTS TABLE (Feature #18: Document Request)
+-- Lawyer requests a specific document from a client with a deadline
+-- ============================================================
+CREATE TABLE document_requests (
+    request_id           INT AUTO_INCREMENT PRIMARY KEY,
+    case_id              INT NOT NULL,
+    lawyer_id            INT NOT NULL,
+    title                VARCHAR(200) NOT NULL,
+    document_type        ENUM('Contract','Evidence','Court Notice','Legal Form','Other') NOT NULL DEFAULT 'Other',
+    instructions         TEXT DEFAULT NULL,
+    deadline             DATE NOT NULL,
+    status               ENUM('Pending','Fulfilled','Cancelled') NOT NULL DEFAULT 'Pending',
+    previous_case_status VARCHAR(50) DEFAULT NULL,
+    document_id          INT DEFAULT NULL,
+    fulfilled_at         TIMESTAMP NULL DEFAULT NULL,
+    created_at           TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE,
+    FOREIGN KEY (lawyer_id) REFERENCES lawyers(lawyer_id) ON DELETE CASCADE,
+    FOREIGN KEY (document_id) REFERENCES documents(document_id) ON DELETE SET NULL,
+    INDEX idx_doc_requests_case_status (case_id, status),
+    INDEX idx_doc_requests_deadline (status, deadline)
 ) ENGINE=InnoDB;
 
 -- ============================================================
@@ -410,12 +457,12 @@ INSERT INTO case_expenses (case_id, lawyer_id, title, category, amount, note, ex
  (SELECT lawyer_id FROM lawyers l JOIN users u ON l.user_id = u.user_id WHERE u.username = 'sarah_khan'),
  'High Court Stamp & Filing Fee', 'Court Fee', 1500.00, 'Official filing stamp purchased at court registry.', CURDATE());
 
-INSERT INTO invoices (case_id, agreement_id, client_id, lawyer_id, total_amount, status) VALUES
+INSERT INTO invoices (case_id, agreement_id, client_id, lawyer_id, total_amount, status, due_date) VALUES
 ((SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1),
  (SELECT agreement_id FROM fee_agreements WHERE case_id = (SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1) LIMIT 1),
  (SELECT client_id FROM clients c JOIN users u ON c.user_id = u.user_id WHERE u.username = 'john_doe'),
  (SELECT lawyer_id FROM lawyers l JOIN users u ON l.user_id = u.user_id WHERE u.username = 'sarah_khan'),
- 26500.00, 'Unpaid');
+ 26500.00, 'Partially Paid', DATE_ADD(CURDATE(), INTERVAL 14 DAY));
 
 INSERT INTO invoice_items (invoice_id, item_type, description, amount, expense_id) VALUES
 ((SELECT invoice_id FROM invoices WHERE case_id = (SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1) LIMIT 1),
@@ -423,6 +470,12 @@ INSERT INTO invoice_items (invoice_id, item_type, description, amount, expense_i
 ((SELECT invoice_id FROM invoices WHERE case_id = (SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1) LIMIT 1),
  'Expense', 'Court Fee: High Court Stamp & Filing Fee', 1500.00,
  (SELECT expense_id FROM case_expenses WHERE title = 'High Court Stamp & Filing Fee' LIMIT 1));
+
+INSERT INTO payments (invoice_id, case_id, client_id, amount, payment_method, reference_no, note) VALUES
+((SELECT invoice_id FROM invoices WHERE case_id = (SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1) LIMIT 1),
+ (SELECT case_id FROM cases WHERE title = 'Property Dispute in Gulshan' LIMIT 1),
+ (SELECT client_id FROM clients c JOIN users u ON c.user_id = u.user_id WHERE u.username = 'john_doe'),
+ 10000.00, 'Mobile Banking', 'BKASH-TXN-90412', 'First installment payment');
 
 INSERT INTO activity_logs (user_id, user_name, user_role, action, entity_type, entity_id, details) VALUES
 ((SELECT user_id FROM users WHERE username = 'john_doe'), 'John Doe', 'client', 'fee_agreement_agreed', 'fee_agreement',
