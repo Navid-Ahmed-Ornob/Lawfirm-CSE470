@@ -17,6 +17,8 @@ router.use('/', require('./expenseRoutes')); // /cases/:caseId/expenses, /expens
 router.use('/tasks', require('./taskRoutes'));
 router.use('/messages', require('./messageRoutes'));
 router.use('/reviews', require('./reviewRoutes'));
+router.use('/leaderboard', require('./leaderboardRoutes'));
+router.use('/billing', require('./billingRoutes'));
 router.use('/', require('./documentRoutes')); // /documents/..., /cases/:caseId/documents
 
 module.exports = router;

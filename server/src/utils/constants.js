@@ -25,16 +25,24 @@ const DOCUMENT_CASE_STATUSES = [
 // Kinds of case documents.
 const DOCUMENT_TYPES = ['Contract', 'Evidence', 'Court Notice', 'Legal Form', 'Other'];
 
+// Visibility options for uploaded documents (#19).
+const DOCUMENT_VISIBILITIES = ['Shared', 'Private'];
+
 // Billing structures a lawyer can propose when accepting a case (#16).
 const FEE_TYPES = ['Fixed', 'Per Hearing', 'Per Appearance'];
 
 // Categories for extra costs paid by a lawyer on a client's behalf (#17).
 const EXPENSE_CATEGORIES = ['Court Fee', 'Photocopy', 'Travel', 'Filing', 'Other'];
 
+// Payment methods supported when settling invoices (#6).
+const PAYMENT_METHODS = ['Card', 'Bank Transfer', 'Mobile Banking', 'Cash'];
+
 module.exports = {
     DOCUMENT_TYPES,
+    DOCUMENT_VISIBILITIES,
     FEE_TYPES,
     EXPENSE_CATEGORIES,
+    PAYMENT_METHODS,
     SLOTS,
     WORKING_DAYS,
     BOOKABLE_CASE_STATUSES,

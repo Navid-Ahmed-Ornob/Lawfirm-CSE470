@@ -91,8 +91,9 @@ export default function CaseFees() {
     const feeData = feeApi.data;
     const expData = expApi.data;
     const agreement = feeData?.agreement;
-    const invoice = expData?.invoice || feeData?.invoice;
+    const invoice = feeData?.invoice || expData?.invoice;
     const items = expData?.items || feeData?.items || [];
+    const payments = feeData?.payments || [];
     const isClient = feeData?.userRole === 'client';
 
     return (
@@ -185,20 +186,41 @@ export default function CaseFees() {
                                         <div className="profile_summary" style={{ marginBottom: 16 }}>
                                             <div className="profile_item">
                                                 <strong>Invoice #</strong>
-                                                <span>#{invoice.invoice_id}</span>
+                                                <span>#{String(invoice.invoice_id).padStart(5, '0')}</span>
                                             </div>
                                             <div className="profile_item">
                                                 <strong>Total Amount</strong>
                                                 <span className="gold">{money(invoice.total_amount)}</span>
                                             </div>
                                             <div className="profile_item">
+                                                <strong>Paid</strong>
+                                                <span style={{ color: '#4ade80' }}>{money(invoice.paid_amount)}</span>
+                                            </div>
+                                            <div className="profile_item">
+                                                <strong>Balance Due</strong>
+                                                <span style={{ color: invoice.balance_due > 0 ? '#fbbf24' : '#94a3b8' }}>
+                                                    {money(invoice.balance_due)}
+                                                </span>
+                                            </div>
+                                            <div className="profile_item">
                                                 <strong>Status</strong>
                                                 <span><StatusBadge status={invoice.status} /></span>
                                             </div>
-                                            <div className="profile_item">
-                                                <strong>Created</strong>
-                                                <span>{shortDate(invoice.created_at)}</span>
-                                            </div>
+                                            {invoice.due_date && (
+                                                <div className="profile_item">
+                                                    <strong>Due Date</strong>
+                                                    <span>{shortDate(invoice.due_date)}</span>
+                                                </div>
+                                            )}
+                                        </div>
+
+                                        <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
+                                            <Link to="/billing" className="btn_primary">
+                                                {isClient && invoice.balance_due > 0 ? '💳 Pay Invoice / Installment' : '💳 Open Billing'}
+                                            </Link>
+                                            <Link to={`/billing/invoices/${invoice.invoice_id}`} className="btn_primary btn_gray">
+                                                🖨️ Printable Receipt
+                                            </Link>
                                         </div>
 
                                         <table className="data_table">
@@ -225,6 +247,34 @@ export default function CaseFees() {
                                                 )}
                                             </tbody>
                                         </table>
+
+                                        {payments.length > 0 && (
+                                            <div style={{ marginTop: 20 }}>
+                                                <h3 style={{ marginBottom: 10 }}>Payment History</h3>
+                                                <table className="data_table">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Date</th>
+                                                            <th>Method</th>
+                                                            <th>Reference</th>
+                                                            <th>Note</th>
+                                                            <th>Amount</th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody>
+                                                        {payments.map((p) => (
+                                                            <tr key={p.payment_id}>
+                                                                <td className="nowrap">{dateTime(p.paid_at)}</td>
+                                                                <td>{p.payment_method}</td>
+                                                                <td>{p.reference_no || '—'}</td>
+                                                                <td>{p.note || '—'}</td>
+                                                                <td style={{ color: '#4ade80', fontWeight: 600 }}>{money(p.amount)}</td>
+                                                            </tr>
+                                                        ))}
+                                                    </tbody>
+                                                </table>
+                                            </div>
+                                        )}
                                     </>
                                 )}
                             </div>

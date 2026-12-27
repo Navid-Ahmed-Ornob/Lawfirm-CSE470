@@ -9,7 +9,9 @@ import { dateTime } from '../utils/format';
 const MENUS = {
     client: [
         { to: '/lawyers', label: 'Find a Lawyer' },
+        { to: '/leaderboard', label: 'Leaderboard' },
         { to: '/cases', label: 'My Cases' },
+        { to: '/billing', label: 'Billing & Payments' },
         { to: '/messages', label: 'In-App Messages' },
         { to: '/reviews', label: 'Ratings & Reviews' },
         { to: '/appointments', label: 'Appointments' },
@@ -18,6 +20,8 @@ const MENUS = {
     lawyer: [
         { to: '/cases?tab=pending', label: 'Pending Approval', pending: true },
         { to: '/cases', label: 'My Cases' },
+        { to: '/billing', label: 'Billing & Payments' },
+        { to: '/leaderboard', label: 'Leaderboard' },
         { to: '/messages', label: 'In-App Messages' },
         { to: '/reviews', label: 'Ratings & Reviews' },
         { to: '/schedule', label: 'My Schedule' },
@@ -104,6 +108,7 @@ export default function Navbar() {
                 <ul className="nav_link">
                     {!user && (
                         <>
+                            <li><NavLink to="/leaderboard">Leaderboard</NavLink></li>
                             <li><NavLink to="/login">Login</NavLink></li>
                             <li><NavLink to="/register">Register</NavLink></li>
                         </>

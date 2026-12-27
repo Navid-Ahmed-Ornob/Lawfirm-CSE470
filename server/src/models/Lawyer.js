@@ -124,6 +124,61 @@ const Lawyer = {
         );
         return result.affectedRows > 0;
     },
+    /**
+     * Verified lawyers with rating & completed-case metrics for the public Leaderboard (#5).
+     */
+    async leaderboard({ specialization = '' } = {}) {
+        let sql = `
+            SELECT l.lawyer_id, u.full_name, l.specialization, l.location, l.experience_years,
+                   l.consultation_fee,
+                   COALESCE(rev.total_reviews, 0) AS total_reviews,
+                   COALESCE(rev.avg_rating, 0) AS avg_rating,
+                   COALESCE(cs.completed_cases, 0) AS completed_cases,
+                   COALESCE(cs.won_cases, 0) AS won_cases
+            FROM lawyers l
+            JOIN users u ON l.user_id = u.user_id
+            LEFT JOIN (
+                SELECT lawyer_id, COUNT(review_id) AS total_reviews, ROUND(AVG(rating), 2) AS avg_rating
+                FROM reviews
+                GROUP BY lawyer_id
+            ) rev ON rev.lawyer_id = l.lawyer_id
+            LEFT JOIN (
+                SELECT lawyer_id,
+                       SUM(CASE WHEN status IN ('Closed', 'Won', 'Lost') THEN 1 ELSE 0 END) AS completed_cases,
+                       SUM(CASE WHEN status = 'Won' THEN 1 ELSE 0 END) AS won_cases
+                FROM cases
+                GROUP BY lawyer_id
+            ) cs ON cs.lawyer_id = l.lawyer_id
+            WHERE l.is_verified = 1
+        `;
+        const params = [];
+        if (specialization) {
+            sql += ' AND l.specialization = ?';
+            params.push(specialization);
+        }
+        sql += ` ORDER BY avg_rating DESC, completed_cases DESC, won_cases DESC,
+                          total_reviews DESC, l.experience_years DESC, u.full_name ASC`;
+
+        const rows = await db.query(sql, params);
+        return rows.map((r) => {
+            const completed = Number(r.completed_cases);
+            const won = Number(r.won_cases);
+            return {
+                lawyer_id: r.lawyer_id,
+                full_name: r.full_name,
+                specialization: r.specialization,
+                location: r.location,
+                experience_years: Number(r.experience_years),
+                consultation_fee: Number(r.consultation_fee),
+                total_reviews: Number(r.total_reviews),
+                avg_rating: Number(r.avg_rating),
+                completed_cases: completed,
+                won_cases: won,
+                win_rate: completed > 0 ? Math.round((won / completed) * 100) : 0,
+            };
+        });
+    },
+
     /**total number of registered Lawyers shown in the landing page */
     async countLawyers() {
         const countLawyers = await db.queryOne('SELECT COUNT(*) AS count FROM lawyers')
