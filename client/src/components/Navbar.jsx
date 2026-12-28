@@ -15,6 +15,8 @@ const MENUS = {
         { to: '/messages', label: 'In-App Messages' },
         { to: '/reviews', label: 'Ratings & Reviews' },
         { to: '/appointments', label: 'Appointments' },
+        { to: '/hearings', label: 'Hearings' },
+        { to: '/complaints', label: 'Complaints' },
         { to: '/documents', label: 'Documents' },
     ],
     lawyer: [
@@ -26,6 +28,7 @@ const MENUS = {
         { to: '/reviews', label: 'Ratings & Reviews' },
         { to: '/schedule', label: 'My Schedule' },
         { to: '/appointments', label: 'Appointments' },
+        { to: '/hearings', label: 'Hearings' },
         { to: '/documents', label: 'Documents' },
         { to: '/tasks', label: 'Case Tasks' },
     ],
@@ -42,7 +45,7 @@ export default function Navbar() {
     const [info, setInfo] = useState({ notifications: [], unreadCount: 0, pendingCases: 0 });
     const navRef = useRef(null);
 
-    const hasBell = Boolean(user && MENUS[user.role]);
+    const hasBell = Boolean(user);
 
     const loadNotifications = useCallback(() => {
         if (!hasBell) return;

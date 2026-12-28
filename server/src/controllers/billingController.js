@@ -292,6 +292,15 @@ async function recordPayment(req, res) {
         '/billing'
     );
 
+    const invoiceNo = String(invoiceId).padStart(5, '0');
+    await Notification.push(
+        req.session.user.user_id,
+        result.status === 'Paid'
+            ? `Payment confirmed: ৳${roundedAmount.toFixed(2)} for "${caseTitle}". Invoice #${invoiceNo} is now fully paid.`
+            : `Payment confirmed: ৳${roundedAmount.toFixed(2)} installment for "${caseTitle}". Remaining balance: ৳${result.balance.toFixed(2)}.`,
+        `/billing/invoices/${invoiceId}`
+    );
+
     await ActivityLog.record(req.session.user, {
         action: 'payment_recorded',
         entityType: 'payment',

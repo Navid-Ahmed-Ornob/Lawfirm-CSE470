@@ -1,19 +1,23 @@
 // /billing/invoices/:invoiceId — Printable invoice & payment receipt (adapted from invoice_print.php).
 import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '../context/AuthContext';
 import useApi from '../hooks/useApi';
 import { PageStatus } from '../components/ui';
 import { dateTime, money, shortDate } from '../utils/format';
 
 export default function InvoicePrint() {
     const { invoiceId } = useParams();
+    const { user } = useAuth();
     const { data, error, loading } = useApi(`/billing/invoices/${invoiceId}`);
+    const backTo = user?.role === 'admin' ? '/admin' : '/billing';
+    const backLabel = user?.role === 'admin' ? '← Back to Admin Panel' : '← Back to Billing';
 
     if (error || loading || !data) {
         return (
             <main>
                 <section className="dashboard">
                     <PageStatus error={error} loading={loading} />
-                    {error && <div className="back_link"><Link to="/billing">← Back to Billing</Link></div>}
+                    {error && <div className="back_link"><Link to={backTo}>{backLabel}</Link></div>}
                 </section>
             </main>
         );
@@ -30,7 +34,7 @@ export default function InvoicePrint() {
     return (
         <main className="invoice_print_page">
             <div className="invoice_print_actions no_print">
-                <Link to="/billing" className="btn_primary btn_gray">← Back to Billing</Link>
+                <Link to={backTo} className="btn_primary btn_gray">{backLabel}</Link>
                 <button type="button" className="btn_primary" onClick={() => window.print()}>
                     🖨️ Print / Save as PDF
                 </button>

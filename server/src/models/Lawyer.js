@@ -25,7 +25,8 @@ const Lawyer = {
              LEFT JOIN reviews r ON r.lawyer_id = l.lawyer_id
              WHERE l.lawyer_id = ?
              GROUP BY l.lawyer_id, u.full_name, l.specialization, l.location, l.experience_years,
-                      l.consultation_fee, l.bio, l.is_verified`,
+                      l.consultation_fee, l.bio, l.is_verified, l.is_suspended,
+                      l.first_meeting_enabled, l.first_meeting_fee, l.first_meeting_minutes`,
             [lawyerId]
         );
     },
