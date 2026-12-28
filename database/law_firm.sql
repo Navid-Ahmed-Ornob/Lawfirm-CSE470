@@ -160,6 +160,19 @@ CREATE TABLE availability_overrides (
     FOREIGN KEY (lawyer_id) REFERENCES lawyers(lawyer_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
+-- HEARINGS TABLE (Feature #15)
+CREATE TABLE IF NOT EXISTS hearings (
+    hearing_id        INT AUTO_INCREMENT PRIMARY KEY,
+    case_id           INT NOT NULL,
+    hearing_date      DATE NOT NULL,
+    summary           TEXT DEFAULT NULL,
+    next_hearing_date DATE DEFAULT NULL,
+    reminder_sent_at  TIMESTAMP NULL,
+    created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY (case_id, hearing_date),
+    FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 -- COMPLAINTS TABLE (Feature #23)
 CREATE TABLE IF NOT EXISTS complaints (
     complaint_id INT AUTO_INCREMENT PRIMARY KEY,

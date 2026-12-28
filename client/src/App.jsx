@@ -20,6 +20,7 @@ import CaseFees from './pages/CaseFees';
 import Messages from './pages/Messages';
 import Reviews from './pages/Reviews';
 import Leaderboard from './pages/Leaderboard';
+import Hearings from './pages/Hearings';
 import Complaints from './pages/Complaints';
 import Billing from './pages/Billing';
 import InvoicePrint from './pages/InvoicePrint';
@@ -57,6 +58,7 @@ export default function App() {
                     <Route path="/cases" element={<Cases />} />
                     <Route path="/messages" element={<Messages />} />
                     <Route path="/reviews" element={<Reviews />} />
+                    <Route path="/hearings" element={<Hearings />} />
                 </Route>
 
                 {/* Printable invoice (client, lawyer, or admin) */}
