@@ -50,6 +50,9 @@ function ClientDashboard({ user }) {
                     <DashCard to="/appointments" icon="📅" title="Appointments" badge={badges.appointments}>
                         Book a time on your lawyer&apos;s calendar and see your appointments.
                     </DashCard>
+                    <DashCard to="/complaints" icon="📣" title="Complaints">
+                        Report a problem with a lawyer and follow the admin&apos;s decision.
+                    </DashCard>
                     <DashCard to="/documents" icon="📂" title="Documents" badge={badges.documents}>
                         Upload and view contracts & agreements between plaintiff and defendant, evidence and court notices for your cases.
                     </DashCard>
@@ -72,6 +75,12 @@ function LawyerDashboard({ user }) {
                         : <span className="pending_badge">⏳ {data.profile.verification_status === 'Rejected' ? 'Verification Rejected' : 'Pending Verification'}</span>)}
                 </PageHeader>
                 <PageStatus error={error} loading={loading} />
+                {data && data.profile.is_suspended && (
+                    <div className="alert alert-error">
+                        Your account is suspended. You are hidden from clients and cannot accept new cases or appointments.
+                        Contact the admin.
+                    </div>
+                )}
 
                 {data && (
                     <>

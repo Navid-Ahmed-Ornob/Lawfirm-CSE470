@@ -6,7 +6,7 @@ import { useToast } from '../context/ToastContext';
 import useApi from '../hooks/useApi';
 import BookingModal from '../components/BookingModal';
 import { PageHeader, PageStatus, StatusBadge } from '../components/ui';
-import { clockTime, shortDate } from '../utils/format';
+import { clockTime, money, shortDate } from '../utils/format';
 
 /** One row per open case, each with a Schedule button that opens the calendar. */
 function ScheduleSection({ cases, isLawyer, onSchedule }) {
@@ -107,7 +107,17 @@ export default function Appointments() {
                                             const open = ['Pending', 'Confirmed'].includes(a.status);
                                             return (
                                                 <tr key={a.appointment_id}>
-                                                    <td>{a.case_title}</td>
+                                                    <td>
+                                                        {a.appointment_type === 'Consultation' ? (
+                                                            <>
+                                                                <span className="role_badge client_badge">First consultation</span>
+                                                                <div className="dim">
+                                                                    {a.duration_minutes} min, {Number(a.fee) > 0 ? money(a.fee) : 'Free'}
+                                                                </div>
+                                                                {a.notes && <div className="dim">{a.notes}</div>}
+                                                            </>
+                                                        ) : a.case_title}
+                                                    </td>
                                                     <td>{a.other_name}</td>
                                                     <td>{shortDate(a.appointment_date)}</td>
                                                     <td>{clockTime(a.appointment_time)}</td>

@@ -1,5 +1,9 @@
 
 
+## Upgrading an existing database
+
+Features 22 (first consultation) and 23 (complaints) need `database/migrations/006_consultation_complaints.sql`. A fresh import of `law_firm.sql` already includes it.
+
 ## One-time installs
 
 1. **Node.js:** download the **LTS** installer from https://nodejs.org and keep clicking Next with the defaults. Then open a new PowerShell window and run `node -v`. It must print `v18` or higher.

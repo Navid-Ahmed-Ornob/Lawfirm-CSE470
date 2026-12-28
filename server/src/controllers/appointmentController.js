@@ -2,6 +2,7 @@
 const Appointment = require('../models/Appointment');
 const Case = require('../models/Case');
 const Client = require('../models/Client');
+const Lawyer = require('../models/Lawyer');
 const Notification = require('../models/Notification');
 const ActivityLog = require('../models/ActivityLog');
 const HttpError = require('../utils/HttpError');
@@ -36,6 +37,7 @@ async function requireFreeSlot(lawyerId, date, slotId, ignoreAppointmentId = 0) 
     if (!dayOfWeek(date) || !SLOTS.some((s) => s.id === Number(slotId))) {
         throw new HttpError(400, 'Choose a date and a time slot.');
     }
+    if (await Lawyer.isSuspended(lawyerId)) throw new HttpError(403, 'This lawyer is suspended and cannot take appointments.');
     const slot = await slotState(lawyerId, date, slotId, ignoreAppointmentId);
     if (slot.state === 'past') throw new HttpError(400, 'That time has already passed.');
     if (slot.state === 'booked') throw new HttpError(409, 'That slot is already booked. Please pick another one.');
@@ -214,6 +216,10 @@ async function updateStatus(req, res) {
         throw new HttpError(400, `A ${appointment.status.toLowerCase()} appointment cannot be changed this way.`);
     }
 
+    if (req.body.action === 'accept' && lawyer.is_suspended) {
+        throw new HttpError(403, 'Your account is suspended. You cannot accept appointments.');
+    }
+
     await Appointment.updateStatusForLawyer(appointmentId, lawyer.lawyer_id, action.to);
     await ActivityLog.record(req.session.user, {
         action: 'appointment_status_changed',
@@ -264,4 +270,4 @@ async function reschedule(req, res) {
     res.json({ message: 'Appointment rescheduled. Your client has been notified.' });
 }
 
-module.exports = { list, calendar, slots, create, updateStatus, reschedule };
+module.exports = { requireFreeSlot, list, calendar, slots, create, updateStatus, reschedule };

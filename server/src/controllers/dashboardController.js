@@ -37,6 +37,7 @@ async function lawyerDashboard(req, res) {
             consultation_fee: Number(lawyer.consultation_fee),
             is_verified: Boolean(lawyer.is_verified),
             verification_status: lawyer.verification_status,
+            is_suspended: Boolean(lawyer.is_suspended),
         },
     });
 }

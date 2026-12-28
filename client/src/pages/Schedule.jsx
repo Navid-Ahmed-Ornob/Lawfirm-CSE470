@@ -4,6 +4,7 @@ import api from '../api/client';
 import { useToast } from '../context/ToastContext';
 import useApi from '../hooks/useApi';
 import { PageHeader, PageStatus } from '../components/ui';
+import ConsultationSettings from '../components/ConsultationSettings';
 import AvailabilityCalendar from '../components/AvailabilityCalendar';
 
 const ALL_DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
@@ -103,6 +104,7 @@ export default function Schedule() {
                     </div>
                 )}
 
+                <ConsultationSettings />
                 {data && <AvailabilityCalendar refreshKey={savedAt} />}
             </section>
         </main>

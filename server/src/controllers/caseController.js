@@ -106,6 +106,10 @@ async function respond(req, res) {
         throw new HttpError(403, 'Your account must be verified by an admin before you can accept cases.');
     }
 
+    if (action === 'accept' && lawyer.is_suspended) {
+        throw new HttpError(403, 'Your account is suspended. You cannot accept new cases.');
+    }
+
     const accepted = action === 'accept';
     const clientUserId = await Client.getUserId(found.client_id);
 

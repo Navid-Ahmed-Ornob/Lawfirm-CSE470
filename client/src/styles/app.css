@@ -1274,3 +1274,9 @@ button.slot_chip.is_chosen:hover {
         max-width: 100% !important;
     }
 }
+
+/* Complaint decisions (#23) */
+.status_Open { color: #d4a843; }
+.status_Warned { color: #fb923c; }
+.status_Suspended { color: #ef4444; }
+.status_Dismissed { color: #94a3b8; }

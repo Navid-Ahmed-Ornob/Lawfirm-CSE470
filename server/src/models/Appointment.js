@@ -4,9 +4,9 @@ const db = require('../config/db');
 const Appointment = {
     findForClient(clientId) {
         return db.query(
-            `SELECT a.*, c.title AS case_title, u.full_name AS other_name
+            `SELECT a.*, COALESCE(c.title, 'First consultation') AS case_title, u.full_name AS other_name
              FROM appointments a
-             JOIN cases c ON a.case_id = c.case_id
+             LEFT JOIN cases c ON a.case_id = c.case_id
              JOIN lawyers l ON a.lawyer_id = l.lawyer_id
              JOIN users u ON l.user_id = u.user_id
              WHERE a.client_id = ?
@@ -17,9 +17,9 @@ const Appointment = {
 
     findForLawyer(lawyerId) {
         return db.query(
-            `SELECT a.*, c.title AS case_title, u.full_name AS other_name
+            `SELECT a.*, COALESCE(c.title, 'First consultation') AS case_title, u.full_name AS other_name
              FROM appointments a
-             JOIN cases c ON a.case_id = c.case_id
+             LEFT JOIN cases c ON a.case_id = c.case_id
              JOIN clients cl ON a.client_id = cl.client_id
              JOIN users u ON cl.user_id = u.user_id
              WHERE a.lawyer_id = ?
@@ -49,9 +49,9 @@ const Appointment = {
     findActiveInRange(lawyerId, fromDate, toDate) {
         return db.query(
             `SELECT a.appointment_id, a.appointment_date, a.session_slot, a.status, a.case_id,
-                    c.title AS case_title, u.full_name AS client_name
+                    COALESCE(c.title, 'First consultation') AS case_title, u.full_name AS client_name
              FROM appointments a
-             JOIN cases c ON a.case_id = c.case_id
+             LEFT JOIN cases c ON a.case_id = c.case_id
              JOIN clients cl ON a.client_id = cl.client_id
              JOIN users u ON cl.user_id = u.user_id
              WHERE a.lawyer_id = ? AND a.appointment_date BETWEEN ? AND ?
@@ -79,11 +79,13 @@ const Appointment = {
 
             const [result] = await conn.query(
                 `INSERT INTO appointments
-                    (case_id, client_id, lawyer_id, appointment_date, appointment_time, session_slot, notes, status)
-                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+                    (case_id, client_id, lawyer_id, appointment_date, appointment_time, session_slot, notes, status,
+                     appointment_type, fee, duration_minutes)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
                 [
                     data.case_id, data.client_id, data.lawyer_id, data.appointment_date,
                     data.appointment_time, data.session_slot, data.notes, data.status,
+                    data.appointment_type || 'Case', data.fee ?? null, data.duration_minutes ?? null,
                 ]
             );
             return result.insertId;

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import api, { queryString } from '../api/client';
 import useApi from '../hooks/useApi';
 import { useToast } from '../context/ToastContext';
+import ComplaintReview from '../components/ComplaintReview';
 import { DonutChart } from '../components/Charts';
 import { PageHeader, PageStatus, StatusBadge } from '../components/ui';
 import { dateTime } from '../utils/format';
@@ -232,6 +233,8 @@ export default function AdminDashboard() {
                                 </table>
                             </div>
                         </div>
+
+                        <ComplaintReview />
 
                         <ActivityHistorySection />
                     </>
