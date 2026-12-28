@@ -9,6 +9,7 @@ router.get('/cases', requireRole('client', 'lawyer'), cases.list);
 router.post('/cases', requireRole('client'), cases.create);
 router.patch('/cases/:caseId/respond', requireRole('lawyer'), cases.respond);
 router.patch('/cases/:caseId/status', requireRole('lawyer'), cases.updateStatus);
+router.patch('/cases/:caseId/close', requireRole('lawyer'), cases.closeCase);
 
 router.patch(
     '/cases/:caseId/details',

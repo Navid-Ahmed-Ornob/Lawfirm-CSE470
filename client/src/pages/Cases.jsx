@@ -12,7 +12,7 @@ import { EmptyState, PageHeader, PageStatus, StatusBadge } from '../components/u
 import { shortDate } from '../utils/format';
 
 const BOOKABLE = ['Accepted', 'In Progress'];
-const COMPLETED = ['Closed', 'Won', 'Lost'];
+const COMPLETED = ['Won', 'Lost', 'Settled', 'Withdrawn'];
 
 function CaseActions({ item, onSchedule, isClient }) {
     return (
@@ -90,6 +90,69 @@ function FeeAgreementModal({ caseInfo, feeTypes, busy, onClose, onSubmit }) {
         </div>
     );
 }
+function CloseCaseModal({ caseInfo, busy, onClose, onSubmit }) {
+    const [outcome, setOutcome] = useState('Won');
+    const [summary, setSummary] = useState('');
+
+    const submit = (e) => {
+        e.preventDefault();
+        onSubmit({ outcome, summary });
+    };
+
+    return (
+        <div className="modal_backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+            <div className="modal_box" role="dialog" aria-modal="true"
+                aria-label="Close Case" style={{ maxWidth: 520 }}>
+                <div className="modal_head">
+                    <div>
+                        <h2>Close Case</h2>
+                        <p>{caseInfo.title}</p>
+                    </div>
+                    <button type="button" className="modal_close"
+                        onClick={onClose} aria-label="Close">✕</button>
+                </div>
+
+                <form className="login_form" onSubmit={submit}
+                    style={{ padding: '0 24px 24px' }}>
+                    <div className="form_group">
+                        <label htmlFor="case_outcome">Final Outcome</label>
+                        <select id="case_outcome" value={outcome}
+                            onChange={(e) => setOutcome(e.target.value)} required>
+                            <option value="Won">Won</option>
+                            <option value="Lost">Lost</option>
+                            <option value="Settled">Settled</option>
+                            <option value="Withdrawn">Withdrawn</option>
+                        </select>
+                    </div>
+
+                    <div className="form_group">
+                        <label htmlFor="outcome_summary">Outcome Summary</label>
+                        <textarea id="outcome_summary"
+                            placeholder="Briefly explain the final outcome..."
+                            value={summary}
+                            onChange={(e) => setSummary(e.target.value)}
+                            maxLength={2000}
+                            rows={4}
+                            required />
+                    </div>
+
+                    <div className="info_box" style={{ marginBottom: 16 }}>
+                        All invoices must be fully paid before this case can be closed.
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end' }}>
+                        <button type="button" className="btn_primary btn_gray"
+                            onClick={onClose} disabled={busy}>Cancel</button>
+                        <button type="submit" className="btn_primary"
+                            disabled={busy || !summary.trim()}>
+                            {busy ? 'Closing…' : 'Confirm Case Closure'}
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    );
+}
 
 /* ---------------- Client ---------------- */
 
@@ -119,7 +182,20 @@ function ClientCases({ data, onSchedule }) {
                         <tbody>
                             {data.cases.map((c) => (
                                 <tr key={c.case_id}>
-                                    <td style={{ fontWeight: 500 }}>{c.title}</td>
+                                    <td>
+                                        <div style={{ fontWeight: 500 }}>{c.title}</div>
+                                        {c.outcome_summary && (
+                                            <div style={{
+                                                marginTop: '8px',
+                                                fontSize: '13px',
+                                                color: 'var(--text-secondary)',
+                                                whiteSpace: 'pre-wrap'
+                                            }}>
+                                                <strong>Final Outcome: {c.status}</strong>
+                                                <p style={{ margin: '4px 0 0' }}>{c.outcome_summary}</p>
+                                            </div>
+                                        )}
+                                    </td>
                                     <td>{c.case_type}</td>
                                     <td>{c.other_name}</td>
                                     <td>{shortDate(c.created_at)}</td>
@@ -206,11 +282,27 @@ function PendingRequests({ data, reload }) {
                             {c.incident_date && <p><strong>When it happened:</strong> {shortDate(c.incident_date)}</p>}
                             {c.parties_involved && <p><strong>Who is involved:</strong> {c.parties_involved}</p>}
                             {c.desired_outcome && <p><strong>Desired result:</strong> {c.desired_outcome}</p>}
+                            {c.conflict && (
+                                <div className="alert alert-error" style={{ marginTop: '12px' }}>
+                                    <strong>⚠️ Conflict of Interest Detected</strong>
+                                    <p>
+                                        This request involves {c.conflict.opposing_party}, who is an
+                                        opposing party in your active case "{c.conflict.title}".
+                                    </p>
+                                    <p>You cannot accept this case.</p>
+                                </div>
+                            )}
                         </div>
                         <p className="case_description"><strong>What happened:</strong> {c.description}</p>
                         <div className="request_actions">
-                            <button type="button" className="btn_primary" disabled={busyId === c.case_id || !data.isVerified}
-                                onClick={() => setAccepting(c)}>Accept & Set Fee</button>
+                            <button
+                                type="button"
+                                className="btn_primary"
+                                disabled={busyId === c.case_id || !data.isVerified || Boolean(c.conflict)}
+                                onClick={() => setAccepting(c)}
+                            >
+                                {c.conflict ? 'Cannot Accept — Conflict' : 'Accept & Set Fee'}
+                            </button>
                             <button type="button" className="btn_primary btn_gray" disabled={busyId === c.case_id}
                                 onClick={() => decline(c)}>Decline</button>
                         </div>
@@ -244,6 +336,24 @@ function StatusForm({ item, statuses, onSave }) {
 
 function LawyerCaseTable({ data, reload, onSchedule }) {
     const toast = useToast();
+    const [closing, setClosing] = useState(null);
+    const [closingBusy, setClosingBusy] = useState(false);
+
+    const closeCase = async (details) => {
+        if (!closing) return;
+
+        setClosingBusy(true);
+        try {
+            const result = await api.patch(`/cases/${closing.case_id}/close`, details);
+            toast.success(result.message);
+            setClosing(null);
+            reload();
+        } catch (err) {
+            toast.error(err.message);
+        } finally {
+            setClosingBusy(false);
+        }
+    };
 
     const saveStatus = async (item, status) => {
         try {
@@ -260,6 +370,7 @@ function LawyerCaseTable({ data, reload, onSchedule }) {
     }
 
     return (
+        <>
         <div className="table_container">
             <table className="data_table">
                 <thead>
@@ -292,7 +403,19 @@ function LawyerCaseTable({ data, reload, onSchedule }) {
                                         💰 View Agreement
                                     </Link>
                                 ) : (
-                                    <CaseActions item={c} onSchedule={onSchedule} isClient={false} />
+                                    <>
+                                        <CaseActions item={c} onSchedule={onSchedule} isClient={false} />
+                                        {['Accepted', 'In Progress', 'Waiting for Documents', 'Scheduled for Hearing'].includes(c.status) && (
+                                            <button
+                                                type="button"
+                                                className="btn_primary"
+                                                style={{ marginTop: 6 }}
+                                                onClick={() => setClosing(c)}
+                                            >
+                                                Close Case
+                                            </button>
+                                        )}
+                                    </>
                                 )}
                             </td>
                         </tr>
@@ -300,6 +423,15 @@ function LawyerCaseTable({ data, reload, onSchedule }) {
                 </tbody>
             </table>
         </div>
+            {closing && (
+                <CloseCaseModal
+                    caseInfo={closing}
+                    busy={closingBusy}
+                    onClose={() => setClosing(null)}
+                    onSubmit={closeCase}
+                />
+            )}
+        </>
     );
 }
 

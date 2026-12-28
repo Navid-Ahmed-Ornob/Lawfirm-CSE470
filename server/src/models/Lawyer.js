@@ -165,7 +165,7 @@ const Lawyer = {
             ) rev ON rev.lawyer_id = l.lawyer_id
             LEFT JOIN (
                 SELECT lawyer_id,
-                       SUM(CASE WHEN status IN ('Closed', 'Won', 'Lost') THEN 1 ELSE 0 END) AS completed_cases,
+                       SUM(CASE WHEN status IN ('Closed', 'Won', 'Lost', 'Settled', 'Withdrawn') THEN 1 ELSE 0 END) AS completed_cases,
                        SUM(CASE WHEN status = 'Won' THEN 1 ELSE 0 END) AS won_cases
                 FROM cases
                 GROUP BY lawyer_id
