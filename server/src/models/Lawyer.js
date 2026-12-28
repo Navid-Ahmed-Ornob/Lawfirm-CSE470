@@ -5,7 +5,8 @@ const Lawyer = {
     findByUserId(userId) {
         return db.queryOne(
             `SELECT lawyer_id, user_id, specialization, location, experience_years, consultation_fee,
-                    bio, is_verified, verification_status
+                    bio, is_verified, verification_status, is_suspended,
+                    first_meeting_enabled, first_meeting_fee, first_meeting_minutes
              FROM lawyers WHERE user_id = ?`,
             [userId]
         );
@@ -15,7 +16,8 @@ const Lawyer = {
     findPublicById(lawyerId) {
         return db.queryOne(
             `SELECT l.lawyer_id, u.full_name, l.specialization, l.location, l.experience_years,
-                    l.consultation_fee, l.bio, l.is_verified,
+                    l.consultation_fee, l.bio, (l.is_verified AND NOT l.is_suspended) AS is_verified,
+                    l.first_meeting_enabled, l.first_meeting_fee, l.first_meeting_minutes,
                     COALESCE(ROUND(AVG(r.rating), 1), 0) AS avg_rating,
                     COUNT(r.review_id) AS total_reviews
              FROM lawyers l
@@ -28,6 +30,22 @@ const Lawyer = {
         );
     },
 
+    async isSuspended(lawyerId) {
+        const row = await db.queryOne('SELECT is_suspended FROM lawyers WHERE lawyer_id = ?', [lawyerId]);
+        return Boolean(row && row.is_suspended);
+    },
+
+    setSuspended(lawyerId, suspended) {
+        return db.query('UPDATE lawyers SET is_suspended = ? WHERE lawyer_id = ?', [suspended ? 1 : 0, lawyerId]);
+    },
+
+    setFirstMeeting(lawyerId, { enabled, fee, minutes }) {
+        return db.query(
+            'UPDATE lawyers SET first_meeting_enabled = ?, first_meeting_fee = ?, first_meeting_minutes = ? WHERE lawyer_id = ?',
+            [enabled ? 1 : 0, fee, minutes, lawyerId]
+        );
+    },
+
     async getUserId(lawyerId) {
         const row = await db.queryOne('SELECT user_id FROM lawyers WHERE lawyer_id = ?', [lawyerId]);
         return row ? row.user_id : null;
@@ -37,12 +55,13 @@ const Lawyer = {
     search({ specialization, location, minExperience, maxFee }) {
         let sql = `SELECT l.lawyer_id, u.full_name, l.specialization, l.location, l.experience_years,
                           l.consultation_fee, l.bio,
+                          l.first_meeting_enabled, l.first_meeting_fee, l.first_meeting_minutes,
                           COALESCE(ROUND(AVG(r.rating), 1), 0) AS avg_rating,
                           COUNT(r.review_id) AS total_reviews
                    FROM lawyers l
                    JOIN users u ON l.user_id = u.user_id
                    LEFT JOIN reviews r ON r.lawyer_id = l.lawyer_id
-                   WHERE l.is_verified = 1`;
+                   WHERE l.is_verified = 1 AND l.is_suspended = 0`;
         const params = [];
         if (specialization) {
             sql += ' AND l.specialization = ?';
@@ -61,7 +80,8 @@ const Lawyer = {
             params.push(maxFee);
         }
         sql += ` GROUP BY l.lawyer_id, u.full_name, l.specialization, l.location, l.experience_years,
-                          l.consultation_fee, l.bio
+                          l.consultation_fee, l.bio,
+                          l.first_meeting_enabled, l.first_meeting_fee, l.first_meeting_minutes
                  ORDER BY u.full_name`;
         return db.query(sql, params);
     },
@@ -149,7 +169,7 @@ const Lawyer = {
                 FROM cases
                 GROUP BY lawyer_id
             ) cs ON cs.lawyer_id = l.lawyer_id
-            WHERE l.is_verified = 1
+            WHERE l.is_verified = 1 AND l.is_suspended = 0
         `;
         const params = [];
         if (specialization) {

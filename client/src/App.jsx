@@ -20,6 +20,7 @@ import CaseFees from './pages/CaseFees';
 import Messages from './pages/Messages';
 import Reviews from './pages/Reviews';
 import Leaderboard from './pages/Leaderboard';
+import Complaints from './pages/Complaints';
 import Billing from './pages/Billing';
 import InvoicePrint from './pages/InvoicePrint';
 
@@ -65,6 +66,7 @@ export default function App() {
 
                 {/* Client only */}
                 <Route element={<ProtectedRoute roles={['client']} />}>
+                    <Route path="/complaints" element={<Complaints />} />
                     <Route path="/lawyers" element={<SearchLawyers />} />
                     <Route path="/lawyers/:lawyerId/request" element={<RequestCase />} />
                 </Route>

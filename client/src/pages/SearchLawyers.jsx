@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { queryString } from '../api/client';
 import useApi from '../hooks/useApi';
+import ConsultationModal from '../components/ConsultationModal';
 import { EmptyState, PageHeader, PageStatus } from '../components/ui';
 import { SPECIALIZATIONS } from '../utils/constants';
 import { money, renderStars } from '../utils/format';
@@ -15,6 +16,8 @@ export default function SearchLawyers() {
     const current = Object.fromEntries(FILTERS.map((key) => [key, params.get(key) || '']));
     const [form, setForm] = useState(current);
     const { data, error, loading } = useApi(`/lawyers${queryString(current)}`);
+
+    const [consulting, setConsulting] = useState(null);
 
     const hasFilters = FILTERS.some((key) => current[key]);
     const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
@@ -114,6 +117,12 @@ export default function SearchLawyers() {
                                         <Link to={`/lawyers/${lawyer.lawyer_id}/request`} className="btn_primary" style={{ display: 'block', textAlign: 'center' }}>
                                             Submit a Case
                                         </Link>
+                                        {Boolean(lawyer.first_meeting_enabled) && (
+                                            <button type="button" className="btn_approve btn_block" style={{ marginTop: 10 }}
+                                                onClick={() => setConsulting(lawyer)}>
+                                                Book first consultation ({Number(lawyer.first_meeting_fee) > 0 ? money(lawyer.first_meeting_fee) : 'Free'})
+                                            </button>
+                                        )}
                                     </div>
                                 </div>
                             ))
@@ -121,6 +130,7 @@ export default function SearchLawyers() {
                     </div>
                 )}
             </section>
+            {consulting && <ConsultationModal lawyer={consulting} onClose={() => setConsulting(null)} />}
         </main>
     );
 }

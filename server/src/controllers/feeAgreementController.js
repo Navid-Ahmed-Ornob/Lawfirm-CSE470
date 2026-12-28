@@ -60,6 +60,10 @@ async function respond(req, res) {
         throw new HttpError(400, 'This fee agreement has already been answered.');
     }
 
+    if (action === 'agree' && (await Lawyer.isSuspended(found.lawyer_id))) {
+        throw new HttpError(403, 'This lawyer is suspended, so the case cannot be started.');
+    }
+
     const agreed = action === 'agree';
     let invoiceId = null;
 
