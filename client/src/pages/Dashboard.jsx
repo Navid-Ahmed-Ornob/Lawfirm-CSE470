@@ -50,6 +50,9 @@ function ClientDashboard({ user }) {
                     <DashCard to="/appointments" icon="📅" title="Appointments" badge={badges.appointments}>
                         Book a time on your lawyer&apos;s calendar and see your appointments.
                     </DashCard>
+                    <DashCard to="/hearings" icon="⚖️" title="Hearings" badge={badges.hearings}>
+                        See your upcoming court dates and hearing summaries.
+                    </DashCard>
                     <DashCard to="/complaints" icon="📣" title="Complaints">
                         Report a problem with a lawyer and follow the admin&apos;s decision.
                     </DashCard>
@@ -138,6 +141,9 @@ function LawyerDashboard({ user }) {
                                 Upload and manage documents for your cases.
                             </DashCard>
 
+                            <DashCard to="/hearings" icon="⚖️" title="Hearings" badge={data.badges.hearings}>
+                                Record court dates, summaries and next dates.
+                            </DashCard>
                             <DashCard to="/tasks" icon="✅" title="Case Tasks" badge={data.overdueTaskCount}>
                                 Create tasks, track deadlines, and monitor overdue work.
                             </DashCard>
