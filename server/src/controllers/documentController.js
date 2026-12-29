@@ -260,7 +260,7 @@ async function createRequest(req, res) {
         throw new HttpError(403, 'Only lawyers can request documents.');
     }
     const found = req.caseRecord;
-    if (['Closed', 'Won', 'Lost'].includes(found.status)) {
+    if (['Closed', 'Won', 'Lost', 'Settled', 'Withdrawn'].includes(found.status)) {
         throw new HttpError(400, 'Cannot request documents on a completed case.');
     }
 

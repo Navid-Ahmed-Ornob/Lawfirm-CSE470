@@ -19,7 +19,8 @@ const BOOKABLE_CASE_STATUSES = ['Accepted', 'In Progress'];
 
 // Statuses in which a case has a lawyer working on it, so documents can be shared.
 const DOCUMENT_CASE_STATUSES = [
-    'Accepted', 'In Progress', 'Waiting for Documents', 'Scheduled for Hearing', 'Closed', 'Won', 'Lost',
+    'Accepted', 'In Progress', 'Waiting for Documents', 'Scheduled for Hearing',
+    'Closed', 'Won', 'Lost', 'Settled', 'Withdrawn',
 ];
 
 // Kinds of case documents.

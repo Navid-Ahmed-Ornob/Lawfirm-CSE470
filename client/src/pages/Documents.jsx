@@ -168,7 +168,7 @@ export default function Documents() {
     };
 
     const isLawyer = data?.userRole === 'lawyer';
-    const isCompleted = data?.case && ['Closed', 'Won', 'Lost'].includes(data.case.status);
+    const isCompleted = data?.case && ['Closed', 'Won', 'Lost', 'Settled', 'Withdrawn'].includes(data.case.status);
     const todayStr = todayISO();
 
     return (

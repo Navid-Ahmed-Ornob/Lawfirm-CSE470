@@ -1,7 +1,7 @@
 // Model: reviews table (Lawyer Rating and Review System)
 const db = require('../config/db');
 
-const COMPLETED_STATUSES = ['Closed', 'Won', 'Lost'];
+const COMPLETED_STATUSES = ['Closed', 'Won', 'Lost', 'Settled', 'Withdrawn'];
 
 const Review = {
     COMPLETED_STATUSES,
@@ -19,9 +19,9 @@ const Review = {
              JOIN lawyers l ON c.lawyer_id = l.lawyer_id
              JOIN users u ON l.user_id = u.user_id
              LEFT JOIN reviews r ON r.case_id = c.case_id
-             WHERE c.client_id = ? AND c.status IN ('Closed', 'Won', 'Lost')
+             WHERE c.client_id = ? AND c.status IN (?)
              ORDER BY c.updated_at DESC`,
-            [clientId]
+            [clientId, COMPLETED_STATUSES]
         );
     },
 

@@ -68,8 +68,9 @@ CREATE TABLE cases (
     opposing_party   VARCHAR(150) DEFAULT NULL,
     court_name      VARCHAR(200) DEFAULT NULL,
     case_number     VARCHAR(100) DEFAULT NULL,
-    status          ENUM('Pending','Awaiting Agreement','Accepted','Rejected','In Progress','Waiting for Documents','Scheduled for Hearing','Closed','Won','Lost') 
+    status          ENUM('Pending','Awaiting Agreement','Accepted','Rejected','In Progress','Waiting for Documents','Scheduled for Hearing','Closed','Won','Lost','Settled','Withdrawn') 
                   NOT NULL DEFAULT 'Pending',
+    outcome_summary TEXT DEFAULT NULL,
     created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE CASCADE,
