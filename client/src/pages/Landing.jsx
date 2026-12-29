@@ -36,6 +36,7 @@ const SLIDES = [
     { src: '/images/cousinvinny.jpg', alt: 'My Cousin Vinny' },
     { src: '/images/jimcarrey.jpg', alt: 'Liar Liar' },
     { src: '/images/mattmurdock.png', alt: 'Matt Murdock' },
+    { src: '/images/aceattorney.jpg', alt: 'Ace Attorney' },
 ];
 
 const SLIDE_MS = 3500;
