@@ -36,7 +36,7 @@ function PaymentModal({ invoice, methods, busy, onClose, onSubmit }) {
                     <button type="button" className="modal_close" onClick={onClose} aria-label="Close">✕</button>
                 </div>
 
-                <form className="login_form" onSubmit={submit} style={{ padding: '0 24px 24px' }}>
+                <form className="login_form" onSubmit={submit} noValidate style={{ padding: '0 24px 24px' }}>
                     <div className="profile_summary" style={{ marginBottom: 16 }}>
                         <div className="profile_item">
                             <strong>Total Invoice</strong>
@@ -57,9 +57,9 @@ function PaymentModal({ invoice, methods, busy, onClose, onSubmit }) {
                         <input
                             id="pay_amount"
                             type="number"
-                            min="0.01"
+                            min={invoice.balance_due >= 1000 ? 1000 : 1}
                             max={invoice.balance_due.toFixed(2)}
-                            step="0.01"
+                            step="1000"
                             value={amount}
                             onChange={(e) => setAmount(e.target.value)}
                             required
@@ -242,15 +242,15 @@ export default function Billing() {
                         {/* Lawyer: Issue Invoice / Add Fee Charge */}
                         {isLawyer && (
                             <div className="dashboard_section">
-                                <h2>Create Invoice / Add Fee Charge</h2>
+                                <h2>Issue New Invoice</h2>
                                 {data.activeCases.length === 0 ? (
                                     <EmptyState icon="📋" title="No active cases">
-                                        You need an accepted case before issuing an invoice or adding charges.
+                                        You need an accepted case before issuing an invoice.
                                     </EmptyState>
                                 ) : (
                                     <div className="table_container panel_padded">
                                         <p className="muted" style={{ marginBottom: 14, fontSize: '0.9rem' }}>
-                                            If the selected case already has an invoice (e.g. from its fee agreement), this charge will be added to it automatically.
+                                            Each submission creates a new numbered invoice for the selected case.
                                             For extra out-of-pocket costs with receipts, use the case&apos;s <strong className="gold">Fees &amp; Expenses</strong> page.
                                         </p>
                                         <form className="login_form" onSubmit={submitCharge}>
@@ -276,9 +276,9 @@ export default function Billing() {
                                                     <input
                                                         id="bill_amount"
                                                         type="number"
-                                                        min="0.01"
-                                                        step="0.01"
-                                                        placeholder="e.g. 5000.00"
+                                                        min="1000"
+                                                        step="1000"
+                                                        placeholder="e.g. 5000"
                                                         value={chargeForm.amount}
                                                         onChange={(e) => setChargeForm({ ...chargeForm, amount: e.target.value })}
                                                         required
@@ -307,7 +307,7 @@ export default function Billing() {
                                                     required
                                                 />
                                             </div>
-                                            <input type="submit" value={busyCharge ? 'Saving…' : 'Issue Invoice / Add Charge'} disabled={busyCharge} />
+                                            <input type="submit" value={busyCharge ? 'Issuing…' : 'Issue New Invoice'} disabled={busyCharge} />
                                         </form>
                                     </div>
                                 )}

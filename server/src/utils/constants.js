@@ -17,9 +17,14 @@ const WORKING_DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'T
 // Statuses in which appointments can be booked.
 const BOOKABLE_CASE_STATUSES = ['Accepted', 'In Progress'];
 
+// Statuses in which a case is actively being worked on (not pending, awaiting agreement, rejected, or closed).
+const ACTIVE_CASE_STATUSES = [
+    'Accepted', 'In Progress', 'Waiting for Documents', 'Scheduled for Hearing',
+];
+
 // Statuses in which a case has a lawyer working on it, so documents can be shared.
 const DOCUMENT_CASE_STATUSES = [
-    'Accepted', 'In Progress', 'Waiting for Documents', 'Scheduled for Hearing',
+    ...ACTIVE_CASE_STATUSES,
     'Closed', 'Won', 'Lost', 'Settled', 'Withdrawn',
 ];
 
@@ -47,5 +52,6 @@ module.exports = {
     SLOTS,
     WORKING_DAYS,
     BOOKABLE_CASE_STATUSES,
+    ACTIVE_CASE_STATUSES,
     DOCUMENT_CASE_STATUSES,
 };

@@ -27,11 +27,11 @@ async function requireCaseAccess(req, res, next) {
 // GET /api/cases/:caseId/expenses
 async function list(req, res) {
     const found = req.caseRecord;
-    const [expenses, invoice] = await Promise.all([
+    const [expenses, invoices, items] = await Promise.all([
         CaseExpense.findByCaseId(found.case_id),
-        Invoice.findByCaseId(found.case_id),
+        Invoice.findAllByCaseId(found.case_id),
+        Invoice.findItemsByCaseId(found.case_id),
     ]);
-    const items = invoice ? await Invoice.findItems(invoice.invoice_id) : [];
 
     res.json({
         categories: EXPENSE_CATEGORIES,
@@ -41,7 +41,8 @@ async function list(req, res) {
             amount: Number(e.amount),
             has_receipt: Boolean(e.receipt_path),
         })),
-        invoice: invoice ? { ...invoice, total_amount: Number(invoice.total_amount) } : null,
+        invoices,
+        invoice: invoices[0] || null,
         items: items.map((item) => ({ ...item, amount: Number(item.amount) })),
     });
 }
@@ -184,10 +185,10 @@ async function remove(req, res) {
     const found = await Case.findForUser(expense.case_id, req.session.user);
 
     await db.transaction(async (conn) => {
-        // ON DELETE CASCADE removes the matching invoice_items row.
+        // Look up which invoice holds this expense BEFORE ON DELETE CASCADE removes the item row.
+        const invoiceId = await Invoice.findInvoiceIdByExpense(expenseId, conn);
         await CaseExpense.remove(expenseId, lawyer.lawyer_id, conn);
-        const invoice = await Invoice.findByCaseId(expense.case_id, conn);
-        if (invoice) await Invoice.recalculateTotal(invoice.invoice_id, conn);
+        if (invoiceId) await Invoice.recalculateTotal(invoiceId, conn);
     });
 
     if (expense.receipt_path) {

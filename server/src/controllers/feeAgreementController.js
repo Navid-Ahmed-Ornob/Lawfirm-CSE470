@@ -18,13 +18,11 @@ async function show(req, res) {
 
     await Notification.markLinksRead(req.session.user.user_id, [`/cases/${caseId}/fees`]);
 
-    const [agreement, invoice] = await Promise.all([
+    const [agreement, invoices, items, payments] = await Promise.all([
         FeeAgreement.findByCaseId(caseId),
-        Invoice.findByCaseId(caseId),
-    ]);
-    const [items, payments] = await Promise.all([
-        invoice ? Invoice.findItems(invoice.invoice_id) : [],
-        invoice ? Payment.findByInvoice(invoice.invoice_id) : [],
+        Invoice.findAllByCaseId(caseId),
+        Invoice.findItemsByCaseId(caseId),
+        Payment.findByCase(caseId),
     ]);
 
     res.json({
@@ -37,7 +35,8 @@ async function show(req, res) {
             other_name: found.other_name,
         },
         agreement: agreement ? { ...agreement, amount: Number(agreement.amount) } : null,
-        invoice: invoice || null,
+        invoices,
+        invoice: invoices[0] || null,
         items: items.map((item) => ({ ...item, amount: Number(item.amount) })),
         payments: payments.map((p) => ({ ...p, amount: Number(p.amount) })),
     });
@@ -74,7 +73,7 @@ async function respond(req, res) {
         await conn.query('UPDATE cases SET status = ? WHERE case_id = ?', [agreed ? 'Accepted' : 'Rejected', caseId]);
 
         if (agreed) {
-            const invoice = await Invoice.getOrCreate(
+            const invoice = await Invoice.create(
                 {
                     case_id: caseId,
                     agreement_id: agreement.agreement_id,

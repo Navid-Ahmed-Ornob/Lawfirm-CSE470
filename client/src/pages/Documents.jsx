@@ -237,9 +237,11 @@ export default function Documents() {
                                             </select>
                                         </div>
 
-                                        <button type="submit" disabled={savingDetails}>
-                                            {savingDetails ? 'Saving…' : 'Save Case Details'}
-                                        </button>
+                                        <input
+                                            type="submit"
+                                            value={savingDetails ? 'Saving…' : 'Save Case Details'}
+                                            disabled={savingDetails}
+                                        />
                                     </form>
                                 ) : (
                                     <div>

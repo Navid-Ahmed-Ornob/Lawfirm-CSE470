@@ -52,7 +52,7 @@ export default function SearchLawyers() {
                             value={form.min_experience} onChange={change} />
                     </div>
                     <div className="form_group inline_form_group">
-                        <input type="number" name="max_fee" placeholder="Max Fee (৳)" min="0" step="100"
+                        <input type="number" name="max_fee" placeholder="Max Fee (৳)" min="0" step="1000"
                             value={form.max_fee} onChange={change} />
                     </div>
                     <div className="form_group inline_form_group">

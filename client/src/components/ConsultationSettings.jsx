@@ -41,7 +41,7 @@ export default function ConsultationSettings() {
                 </div>
                 <div className="form_group">
                     <label htmlFor="fm_fee">Fee in ৳ (0 means free)</label>
-                    <input id="fm_fee" type="number" min="0" step="any" required value={form.fee}
+                    <input id="fm_fee" type="number" min="0" step="1000" required value={form.fee}
                         onChange={(e) => setForm({ ...form, fee: e.target.value })} />
                 </div>
                 <button type="submit" className="btn_primary">Save consultation settings</button>

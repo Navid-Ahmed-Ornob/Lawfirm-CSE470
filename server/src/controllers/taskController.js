@@ -4,7 +4,7 @@ const Case = require('../models/Case');
 const Lawyer = require('../models/Lawyer');
 const HttpError = require('../utils/HttpError');
 const { toId } = require('../utils/profiles');
-const { DOCUMENT_CASE_STATUSES } = require('../utils/constants');
+const { ACTIVE_CASE_STATUSES } = require('../utils/constants');
 
 async function list(req, res) {
     const lawyer = await Lawyer.findByUserId(req.session.user.user_id);
@@ -13,7 +13,7 @@ async function list(req, res) {
         CaseTask.findByLawyer(lawyer.lawyer_id),
         Case.findByStatusForLawyer(
             lawyer.lawyer_id,
-            DOCUMENT_CASE_STATUSES
+            ACTIVE_CASE_STATUSES
         )
     ]);
 
@@ -28,6 +28,10 @@ async function create(req, res) {
 
     if (!found || found.lawyer_id !== lawyer.lawyer_id) {
         throw new HttpError(404, 'Case not found.');
+    }
+
+    if (!ACTIVE_CASE_STATUSES.includes(found.status)) {
+        throw new HttpError(400, 'Tasks can only be added to active cases.');
     }
 
     const { task_title, description, due_date } = req.body;

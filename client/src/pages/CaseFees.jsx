@@ -91,10 +91,13 @@ export default function CaseFees() {
     const feeData = feeApi.data;
     const expData = expApi.data;
     const agreement = feeData?.agreement;
-    const invoice = feeData?.invoice || expData?.invoice;
+    const invoices = feeData?.invoices || expData?.invoices || (feeData?.invoice ? [feeData.invoice] : []);
     const items = expData?.items || feeData?.items || [];
     const payments = feeData?.payments || [];
     const isClient = feeData?.userRole === 'client';
+    const totalBilled = invoices.reduce((sum, inv) => sum + Number(inv.total_amount || 0), 0);
+    const totalPaid = invoices.reduce((sum, inv) => sum + Number(inv.paid_amount || 0), 0);
+    const totalBalance = invoices.reduce((sum, inv) => sum + Number(inv.balance_due || 0), 0);
 
     return (
         <main>
@@ -173,11 +176,11 @@ export default function CaseFees() {
                             </div>
                         </div>
 
-                        {/* -------- Invoice Breakdown (generated from agreement + expenses) -------- */}
+                        {/* -------- Invoice Breakdown (supports multiple invoices per case) -------- */}
                         <div className="dashboard_section">
-                            <h2>Invoice Summary</h2>
+                            <h2>Invoice Summary{invoices.length > 1 ? ` (${invoices.length} Invoices)` : ''}</h2>
                             <div className="table_container panel_padded">
-                                {!invoice ? (
+                                {invoices.length === 0 ? (
                                     <p className="muted">
                                         An invoice will be automatically generated once the client agrees to the fee agreement (or when an expense is added).
                                     </p>
@@ -185,47 +188,69 @@ export default function CaseFees() {
                                     <>
                                         <div className="profile_summary" style={{ marginBottom: 16 }}>
                                             <div className="profile_item">
-                                                <strong>Invoice #</strong>
-                                                <span>#{String(invoice.invoice_id).padStart(5, '0')}</span>
+                                                <strong>Invoices</strong>
+                                                <span>{invoices.length}</span>
                                             </div>
                                             <div className="profile_item">
-                                                <strong>Total Amount</strong>
-                                                <span className="gold">{money(invoice.total_amount)}</span>
+                                                <strong>Total Billed</strong>
+                                                <span className="gold">{money(totalBilled)}</span>
                                             </div>
                                             <div className="profile_item">
-                                                <strong>Paid</strong>
-                                                <span style={{ color: '#4ade80' }}>{money(invoice.paid_amount)}</span>
+                                                <strong>Total Paid</strong>
+                                                <span style={{ color: '#4ade80' }}>{money(totalPaid)}</span>
                                             </div>
                                             <div className="profile_item">
-                                                <strong>Balance Due</strong>
-                                                <span style={{ color: invoice.balance_due > 0 ? '#fbbf24' : '#94a3b8' }}>
-                                                    {money(invoice.balance_due)}
+                                                <strong>Total Balance Due</strong>
+                                                <span style={{ color: totalBalance > 0 ? '#fbbf24' : '#94a3b8' }}>
+                                                    {money(totalBalance)}
                                                 </span>
                                             </div>
-                                            <div className="profile_item">
-                                                <strong>Status</strong>
-                                                <span><StatusBadge status={invoice.status} /></span>
-                                            </div>
-                                            {invoice.due_date && (
-                                                <div className="profile_item">
-                                                    <strong>Due Date</strong>
-                                                    <span>{shortDate(invoice.due_date)}</span>
-                                                </div>
-                                            )}
                                         </div>
 
                                         <div style={{ display: 'flex', gap: 10, marginBottom: 16, flexWrap: 'wrap' }}>
                                             <Link to="/billing" className="btn_primary">
-                                                {isClient && invoice.balance_due > 0 ? '💳 Pay Invoice / Installment' : '💳 Open Billing'}
-                                            </Link>
-                                            <Link to={`/billing/invoices/${invoice.invoice_id}`} className="btn_primary btn_gray">
-                                                🖨️ Printable Receipt
+                                                {isClient && totalBalance > 0 ? '💳 Pay Invoice / Installment' : '💳 Open Billing'}
                                             </Link>
                                         </div>
 
+                                        <table className="data_table" style={{ marginBottom: 20 }}>
+                                            <thead>
+                                                <tr>
+                                                    <th>Invoice #</th>
+                                                    <th>Total</th>
+                                                    <th>Paid</th>
+                                                    <th>Balance</th>
+                                                    <th>Due Date</th>
+                                                    <th>Status</th>
+                                                    <th>Receipt</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {invoices.map((inv) => (
+                                                    <tr key={inv.invoice_id}>
+                                                        <td className="nowrap">#{String(inv.invoice_id).padStart(5, '0')}</td>
+                                                        <td className="nowrap">{money(inv.total_amount)}</td>
+                                                        <td className="nowrap" style={{ color: '#4ade80' }}>{money(inv.paid_amount)}</td>
+                                                        <td className="nowrap" style={{ color: inv.balance_due > 0 ? '#fbbf24' : '#94a3b8' }}>
+                                                            {money(inv.balance_due)}
+                                                        </td>
+                                                        <td className="nowrap">{inv.due_date ? shortDate(inv.due_date) : <span className="dim">—</span>}</td>
+                                                        <td><StatusBadge status={inv.status} /></td>
+                                                        <td className="nowrap">
+                                                            <Link to={`/billing/invoices/${inv.invoice_id}`} className="btn_approve btn_receipt">
+                                                                🖨️ Receipt
+                                                            </Link>
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+
+                                        <h3 style={{ marginBottom: 10 }}>Invoice Line Items</h3>
                                         <table className="data_table">
                                             <thead>
                                                 <tr>
+                                                    <th>Invoice #</th>
                                                     <th>Type</th>
                                                     <th>Description</th>
                                                     <th>Amount</th>
@@ -234,10 +259,11 @@ export default function CaseFees() {
                                             </thead>
                                             <tbody>
                                                 {items.length === 0 ? (
-                                                    <tr><td colSpan="4" className="text-center">No invoice items yet.</td></tr>
+                                                    <tr><td colSpan="5" className="text-center">No invoice items yet.</td></tr>
                                                 ) : (
                                                     items.map((item) => (
                                                         <tr key={item.item_id}>
+                                                            <td className="nowrap">#{String(item.invoice_id).padStart(5, '0')}</td>
                                                             <td>{item.item_type}</td>
                                                             <td>{item.description}</td>
                                                             <td>{money(item.amount)}</td>
@@ -255,6 +281,7 @@ export default function CaseFees() {
                                                     <thead>
                                                         <tr>
                                                             <th>Date</th>
+                                                            <th>Invoice #</th>
                                                             <th>Method</th>
                                                             <th>Reference</th>
                                                             <th>Note</th>
@@ -265,6 +292,11 @@ export default function CaseFees() {
                                                         {payments.map((p) => (
                                                             <tr key={p.payment_id}>
                                                                 <td className="nowrap">{dateTime(p.paid_at)}</td>
+                                                                <td className="nowrap">
+                                                                    <Link to={`/billing/invoices/${p.invoice_id}`} className="gold">
+                                                                        #{String(p.invoice_id).padStart(5, '0')}
+                                                                    </Link>
+                                                                </td>
                                                                 <td>{p.payment_method}</td>
                                                                 <td>{p.reference_no || '—'}</td>
                                                                 <td>{p.note || '—'}</td>
@@ -306,7 +338,7 @@ export default function CaseFees() {
                                             </div>
                                             <div className="form_group">
                                                 <label htmlFor="exp_amount">Amount (৳)</label>
-                                                <input id="exp_amount" type="number" min="0.01" step="0.01" placeholder="e.g., 1500"
+                                                <input id="exp_amount" type="number" min="1000" step="1000" placeholder="e.g., 2000"
                                                     value={expenseForm.amount}
                                                     onChange={(e) => setExpenseForm({ ...expenseForm, amount: e.target.value })}
                                                     required />

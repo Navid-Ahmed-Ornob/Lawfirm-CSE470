@@ -290,7 +290,7 @@ CREATE TABLE case_expenses (
 -- ============================================================
 CREATE TABLE invoices (
     invoice_id    INT AUTO_INCREMENT PRIMARY KEY,
-    case_id       INT NOT NULL UNIQUE,
+    case_id       INT NOT NULL,
     agreement_id  INT DEFAULT NULL,
     client_id     INT NOT NULL,
     lawyer_id     INT NOT NULL,
@@ -302,7 +302,8 @@ CREATE TABLE invoices (
     FOREIGN KEY (case_id) REFERENCES cases(case_id) ON DELETE CASCADE,
     FOREIGN KEY (agreement_id) REFERENCES fee_agreements(agreement_id) ON DELETE SET NULL,
     FOREIGN KEY (client_id) REFERENCES clients(client_id) ON DELETE CASCADE,
-    FOREIGN KEY (lawyer_id) REFERENCES lawyers(lawyer_id) ON DELETE CASCADE
+    FOREIGN KEY (lawyer_id) REFERENCES lawyers(lawyer_id) ON DELETE CASCADE,
+    INDEX idx_invoices_case (case_id)
 ) ENGINE=InnoDB;
 
 CREATE TABLE invoice_items (

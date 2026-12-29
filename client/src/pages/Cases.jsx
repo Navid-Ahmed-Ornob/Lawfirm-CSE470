@@ -67,7 +67,7 @@ function FeeAgreementModal({ caseInfo, feeTypes, busy, onClose, onSubmit }) {
                     </div>
                     <div className="form_group">
                         <label htmlFor="fee_amount">Amount (৳)</label>
-                        <input id="fee_amount" type="number" min="1" step="0.01" placeholder="e.g., 25000"
+                        <input id="fee_amount" type="number" min="1000" step="1000" placeholder="e.g., 25000"
                             value={amount} onChange={(e) => setAmount(e.target.value)} required />
                     </div>
                     <div className="form_group">

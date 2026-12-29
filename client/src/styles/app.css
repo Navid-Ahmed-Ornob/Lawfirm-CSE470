@@ -17,6 +17,50 @@
     min-width: 560px;
 }
 
+/* style.css shifts hovered rows right by 6px, which triggers a phantom scrollbar inside overflow-x: auto */
+.data_table tbody tr:hover {
+    transform: none;
+}
+
+/* Keep status badges on a single unbroken pill line */
+.status_Pending,
+.status_Accepted,
+.status_InProgress,
+.status_ScheduledforHearing,
+.status_WaitingforDocuments,
+.status_Closed,
+.status_Won,
+.status_Lost,
+.status_Rejected,
+.status_Cancelled,
+.status_Confirmed,
+.status_Completed,
+.status_Settled,
+.status_Withdrawn {
+    display: inline-block;
+    white-space: nowrap;
+}
+
+.status_Settled {
+    color: #5eead4;
+    background: rgba(20, 184, 166, 0.14);
+    border: 1px solid rgba(20, 184, 166, 0.3);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
+.status_Withdrawn {
+    color: #cbd5e1;
+    background: rgba(148, 163, 184, 0.14);
+    border: 1px solid rgba(148, 163, 184, 0.3);
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 0.8rem;
+    font-weight: 500;
+}
+
 /* Date inputs were not covered by style.css; match the other inputs */
 .form_group input[type="date"] {
     width: 100%;
@@ -33,6 +77,25 @@
 
 .form_group input[type="date"]:focus {
     border-color: #d4a843;
+}
+
+/* Match native number input spinners to the dark navy + gold theme */
+.form_group input[type="number"] {
+    color-scheme: dark;
+}
+
+.form_group input[type="number"]::-webkit-inner-spin-button,
+.form_group input[type="number"]::-webkit-outer-spin-button {
+    opacity: 0.75;
+    cursor: pointer;
+    filter: sepia(0.35) saturate(2) hue-rotate(5deg);
+    transition: opacity 0.2s ease, filter 0.2s ease;
+}
+
+.form_group input[type="number"]:hover::-webkit-inner-spin-button,
+.form_group input[type="number"]:focus::-webkit-inner-spin-button {
+    opacity: 1;
+    filter: sepia(0.75) saturate(3) hue-rotate(5deg);
 }
 
 /* Navbar dropdowns */

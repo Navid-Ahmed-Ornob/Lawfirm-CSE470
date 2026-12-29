@@ -13,6 +13,17 @@ const Payment = {
         );
     },
 
+    findByCase(caseId) {
+        return db.query(
+            `SELECT payment_id, invoice_id, case_id, client_id, amount,
+                    payment_method, reference_no, note, paid_at
+             FROM payments
+             WHERE case_id = ?
+             ORDER BY paid_at DESC, payment_id DESC`,
+            [caseId]
+        );
+    },
+
     findAllForClient(clientId) {
         return db.query(
             `SELECT p.payment_id, p.invoice_id, p.case_id, p.amount, p.payment_method,

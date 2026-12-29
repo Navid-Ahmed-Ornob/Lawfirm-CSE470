@@ -30,6 +30,39 @@ const Invoice = {
                    (SELECT COUNT(*) FROM payments p WHERE p.invoice_id = i.invoice_id) AS payment_count
             FROM invoices i
             WHERE i.case_id = ?
+            ORDER BY i.invoice_id DESC
+            LIMIT 1
+        `;
+        if (conn) {
+            return conn.query(sql, [caseId]).then(([rows]) => withBalances(rows[0] || null));
+        }
+        return db.queryOne(sql, [caseId]).then(withBalances);
+    },
+
+    findAllByCaseId(caseId, conn = null) {
+        const sql = `
+            SELECT i.*,
+                   COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = i.invoice_id), 0) AS paid_amount,
+                   (SELECT COUNT(*) FROM payments p WHERE p.invoice_id = i.invoice_id) AS payment_count
+            FROM invoices i
+            WHERE i.case_id = ?
+            ORDER BY i.invoice_id DESC
+        `;
+        if (conn) {
+            return conn.query(sql, [caseId]).then(([rows]) => rows.map(withBalances));
+        }
+        return db.query(sql, [caseId]).then((rows) => rows.map(withBalances));
+    },
+
+    findLatestOpenByCaseId(caseId, conn = null) {
+        const sql = `
+            SELECT i.*,
+                   COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = i.invoice_id), 0) AS paid_amount,
+                   (SELECT COUNT(*) FROM payments p WHERE p.invoice_id = i.invoice_id) AS payment_count
+            FROM invoices i
+            WHERE i.case_id = ? AND i.status != 'Paid'
+            ORDER BY i.invoice_id DESC
+            LIMIT 1
         `;
         if (conn) {
             return conn.query(sql, [caseId]).then(([rows]) => withBalances(rows[0] || null));
@@ -103,21 +136,55 @@ const Invoice = {
         );
     },
 
-    async getOrCreate({ case_id, agreement_id = null, client_id, lawyer_id, due_date = null }, conn = null) {
-        const existing = await this.findByCaseId(case_id, conn);
-        if (existing) return existing;
+    findItemsByCaseId(caseId) {
+        return db.query(
+            `SELECT ii.*
+             FROM invoice_items ii
+             JOIN invoices i ON ii.invoice_id = i.invoice_id
+             WHERE i.case_id = ?
+             ORDER BY ii.invoice_id DESC, ii.item_type ASC, ii.created_at ASC, ii.item_id ASC`,
+            [caseId]
+        );
+    },
 
+    async findInvoiceIdByExpense(expenseId, conn = null) {
+        const sql = 'SELECT invoice_id FROM invoice_items WHERE expense_id = ? LIMIT 1';
+        const rows = conn ? (await conn.query(sql, [expenseId]))[0] : await db.query(sql, [expenseId]);
+        return rows[0]?.invoice_id || null;
+    },
+
+    async create({ case_id, agreement_id = null, client_id, lawyer_id, due_date = null }, conn = null) {
         const sql = `INSERT INTO invoices (case_id, agreement_id, client_id, lawyer_id, total_amount, status, due_date)
                      VALUES (?, ?, ?, ?, 0.00, 'Unpaid', ?)`;
         const params = [case_id, agreement_id, client_id, lawyer_id, due_date || null];
         const result = conn ? (await conn.query(sql, params))[0] : await db.query(sql, params);
-        return this.findByCaseId(case_id, conn) || {
-            invoice_id: result.insertId,
+        const invoiceId = result.insertId;
+        const rowSql = `
+            SELECT i.*,
+                   COALESCE((SELECT SUM(p.amount) FROM payments p WHERE p.invoice_id = i.invoice_id), 0) AS paid_amount,
+                   (SELECT COUNT(*) FROM payments p WHERE p.invoice_id = i.invoice_id) AS payment_count
+            FROM invoices i
+            WHERE i.invoice_id = ?
+        `;
+        if (conn) {
+            const [rows] = await conn.query(rowSql, [invoiceId]);
+            return withBalances(rows[0] || { invoice_id: invoiceId, total_amount: 0, paid_amount: 0, status: 'Unpaid' });
+        }
+        return withBalances(await db.queryOne(rowSql, [invoiceId])) || {
+            invoice_id: invoiceId,
             total_amount: 0,
             paid_amount: 0,
             balance_due: 0,
             status: 'Unpaid',
         };
+    },
+
+    async getOrCreate({ case_id, agreement_id = null, client_id, lawyer_id, due_date = null }, conn = null) {
+        // Reuse the newest open (unpaid/partially paid) invoice so Paid invoices are never reopened.
+        const existingOpen = await this.findLatestOpenByCaseId(case_id, conn);
+        if (existingOpen) return existingOpen;
+
+        return this.create({ case_id, agreement_id, client_id, lawyer_id, due_date }, conn);
     },
 
     async addItem({ invoice_id, item_type, description, amount, expense_id = null }, conn = null) {

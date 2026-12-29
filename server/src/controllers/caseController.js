@@ -282,28 +282,35 @@ async function closeCase(req, res) {
     }
 
     await db.transaction(async (conn) => {
-        // Lock the invoice so payment recording cannot race with case closure.
+        // Lock all invoices for this case so payment recording cannot race with case closure.
         const [invoices] = await conn.query(
             'SELECT invoice_id, total_amount FROM invoices WHERE case_id = ? FOR UPDATE',
             [found.case_id]
         );
 
         if (invoices.length > 0) {
-            const invoice = invoices[0];
-
+            const invoiceIds = invoices.map((inv) => inv.invoice_id);
             const [payments] = await conn.query(
-                'SELECT COALESCE(SUM(amount), 0) AS paid_amount FROM payments WHERE invoice_id = ?',
-                [invoice.invoice_id]
+                'SELECT invoice_id, COALESCE(SUM(amount), 0) AS paid_amount FROM payments WHERE invoice_id IN (?) GROUP BY invoice_id',
+                [invoiceIds]
             );
+            const paidByInvoice = new Map(payments.map((p) => [p.invoice_id, Number(p.paid_amount)]));
 
-            const total = Number(invoice.total_amount);
-            const paid = Number(payments[0].paid_amount);
+            let totalBalance = 0;
+            let unpaidCount = 0;
+            for (const inv of invoices) {
+                const total = Number(inv.total_amount);
+                const paid = paidByInvoice.get(inv.invoice_id) || 0;
+                if (paid < total - 0.009) {
+                    totalBalance += Math.max(0, total - paid);
+                    unpaidCount += 1;
+                }
+            }
 
-            if (paid < total - 0.009) {
-                const balance = Math.max(0, total - paid);
+            if (unpaidCount > 0) {
                 throw new HttpError(
                     400,
-                    `Cannot close this case. Outstanding invoice balance: ৳${balance.toFixed(2)}.`
+                    `Cannot close this case. ${unpaidCount} unpaid ${unpaidCount === 1 ? 'invoice remains' : 'invoices remain'} (outstanding balance: ৳${totalBalance.toFixed(2)}).`
                 );
             }
         }

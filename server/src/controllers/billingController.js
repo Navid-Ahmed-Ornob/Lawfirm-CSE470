@@ -112,7 +112,7 @@ async function showInvoice(req, res) {
     });
 }
 
-// POST /api/billing/invoices   (lawyer) — issue an invoice or add a fee item to an active case
+// POST /api/billing/invoices   (lawyer) — always issue a new invoice for an active case
 // body: { case_id, amount, description, due_date }
 async function createOrAddCharge(req, res) {
     const caseId = toId(req.body.case_id);
@@ -136,12 +136,9 @@ async function createOrAddCharge(req, res) {
     }
 
     let invoiceId;
-    let isNewInvoice = false;
 
     await db.transaction(async (conn) => {
-        const existing = await Invoice.findByCaseId(caseId, conn);
-        isNewInvoice = !existing;
-        const invoice = existing || (await Invoice.getOrCreate(
+        const invoice = await Invoice.create(
             {
                 case_id: caseId,
                 client_id: found.client_id,
@@ -149,12 +146,8 @@ async function createOrAddCharge(req, res) {
                 due_date: dueDate || null,
             },
             conn
-        ));
+        );
         invoiceId = invoice.invoice_id;
-
-        if (dueDate) {
-            await Invoice.updateDueDate(invoiceId, dueDate, conn);
-        }
 
         await Invoice.addItem(
             {
@@ -168,21 +161,22 @@ async function createOrAddCharge(req, res) {
         );
     });
 
+    const invoiceNo = String(invoiceId).padStart(5, '0');
     await Notification.push(
         found.other_user_id,
-        `${req.session.user.full_name} ${isNewInvoice ? 'issued an invoice' : 'added a charge'} ("${description}", ৳${amount.toFixed(2)}) for "${found.title}".`,
+        `${req.session.user.full_name} issued invoice #${invoiceNo} ("${description}", ৳${amount.toFixed(2)}) for "${found.title}".`,
         '/billing'
     );
 
     await ActivityLog.record(req.session.user, {
-        action: isNewInvoice ? 'invoice_created' : 'invoice_charge_added',
+        action: 'invoice_created',
         entityType: 'invoice',
         entityId: invoiceId,
-        details: `${isNewInvoice ? 'Issued invoice' : 'Added charge'} "${description}" (BDT ${amount.toFixed(2)}) for "${found.title}"`,
+        details: `Issued invoice #${invoiceNo} ("${description}", BDT ${amount.toFixed(2)}) for "${found.title}"`,
     });
 
     res.status(201).json({
-        message: isNewInvoice ? 'Invoice created successfully.' : 'Charge added and invoice updated.',
+        message: `Invoice #${invoiceNo} created successfully.`,
         invoiceId,
     });
 }
