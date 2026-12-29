@@ -14,7 +14,37 @@ const { dayOfWeek, today } = require('../utils/dates');
 const CASE_CATEGORIES = ['Criminal Law', 'Family Law', 'Corporate Law', 'Civil Law', 'Tax Law', 'Property Law', 'Labor Law', 'Other'];
 
 // Statuses a lawyer can move an accepted case through.
-const PROGRESS_STATUSES = ['Accepted', 'In Progress', 'Waiting for Documents', 'Scheduled for Hearing', 'Closed', 'Won', 'Lost'];
+const PROGRESS_STATUSES = [
+    'Accepted',
+    'In Progress',
+    'Waiting for Documents',
+    'Scheduled for Hearing'
+];
+
+const FINAL_OUTCOMES = ['Won', 'Lost', 'Settled', 'Withdrawn'];
+
+// Normalize party names for conflict-of-interest comparison.
+function normalizePartyName(name) {
+    return String(name || '')
+        .toLowerCase()
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+}
+
+// Check whether a new request includes an existing opposing party.
+function findPartyConflict(partiesInvolved, activeCases) {
+    const parties = String(partiesInvolved || '')
+        .split(/[,;\n]|\band\b/i)
+        .map(normalizePartyName)
+        .filter(Boolean);
+
+    return activeCases.find((existingCase) => {
+        const opposingParty = normalizePartyName(existingCase.opposing_party);
+
+        return opposingParty && parties.includes(opposingParty);
+    }) || null;
+}
 
 // GET /api/cases
 //   client -> { cases }               every case they submitted, any status
@@ -29,11 +59,32 @@ async function list(req, res) {
     }
 
     const lawyer = await currentLawyer(req);
-    const [pending, cases] = await Promise.all([
+    const [pending, cases, activeCases] = await Promise.all([
         Case.findPendingForLawyer(lawyer.lawyer_id),
         Case.findByStatusForLawyer(lawyer.lawyer_id, ['Awaiting Agreement', ...DOCUMENT_CASE_STATUSES]),
+        Case.findActiveOpposingParties(lawyer.lawyer_id),
     ]);
-    res.json({ pending, cases, statuses: PROGRESS_STATUSES, feeTypes: FEE_TYPES, isVerified: Boolean(lawyer.is_verified) });
+
+    const pendingWithConflicts = pending.map((item) => {
+        const conflict = findPartyConflict(item.parties_involved, activeCases);
+
+        return {
+            ...item,
+            conflict: conflict ? {
+                case_id: conflict.case_id,
+                title: conflict.title,
+                opposing_party: conflict.opposing_party,
+            } : null,
+        };
+    });
+
+    res.json({
+        pending: pendingWithConflicts,
+        cases,
+        statuses: PROGRESS_STATUSES,
+        feeTypes: FEE_TYPES,
+        isVerified: Boolean(lawyer.is_verified),
+    });
 }
 
 // POST /api/cases   (client)  body: { lawyer_id, title, case_type, description, incident_date, parties_involved, desired_outcome }
@@ -109,7 +160,17 @@ async function respond(req, res) {
     if (action === 'accept' && lawyer.is_suspended) {
         throw new HttpError(403, 'Your account is suspended. You cannot accept new cases.');
     }
+    if (action === 'accept') {
+        const activeCases = await Case.findActiveOpposingParties(lawyer.lawyer_id);
+        const conflict = findPartyConflict(found.parties_involved, activeCases);
 
+        if (conflict) {
+            throw new HttpError(
+                409,
+                `Conflict of interest: this request involves "${conflict.opposing_party}", which is an opposing party in your active case "${conflict.title}". You cannot accept this request.`
+            );
+        }
+    }
     const accepted = action === 'accept';
     const clientUserId = await Client.getUserId(found.client_id);
 
@@ -200,6 +261,76 @@ async function updateStatus(req, res) {
     });
     res.json({ message: 'Case status updated. The client has been notified.' });
 }
+// PATCH /api/cases/:caseId/close
+// Lawyer closes a case with a final outcome and summary.
+async function closeCase(req, res) {
+    const { lawyer, found } = await lawyersCase(req);
+
+    const outcome = String(req.body.outcome || '').trim();
+    const summary = String(req.body.summary || '').trim();
+
+    if (!FINAL_OUTCOMES.includes(outcome)) {
+        throw new HttpError(400, 'Please select a valid final outcome.');
+    }
+
+    if (!summary || summary.length > 2000) {
+        throw new HttpError(400, 'Please provide an outcome summary (maximum 2000 characters).');
+    }
+
+    if (!['Accepted', 'In Progress', 'Waiting for Documents', 'Scheduled for Hearing'].includes(found.status)) {
+        throw new HttpError(400, 'Only active cases can be closed.');
+    }
+
+    await db.transaction(async (conn) => {
+        // Lock the invoice so payment recording cannot race with case closure.
+        const [invoices] = await conn.query(
+            'SELECT invoice_id, total_amount FROM invoices WHERE case_id = ? FOR UPDATE',
+            [found.case_id]
+        );
+
+        if (invoices.length > 0) {
+            const invoice = invoices[0];
+
+            const [payments] = await conn.query(
+                'SELECT COALESCE(SUM(amount), 0) AS paid_amount FROM payments WHERE invoice_id = ?',
+                [invoice.invoice_id]
+            );
+
+            const total = Number(invoice.total_amount);
+            const paid = Number(payments[0].paid_amount);
+
+            if (paid < total - 0.009) {
+                const balance = Math.max(0, total - paid);
+                throw new HttpError(
+                    400,
+                    `Cannot close this case. Outstanding invoice balance: ৳${balance.toFixed(2)}.`
+                );
+            }
+        }
+
+        await conn.query(
+            'UPDATE cases SET status = ?, outcome_summary = ? WHERE case_id = ?',
+            [outcome, summary, found.case_id]
+        );
+    });
+
+    await Notification.push(
+        await Client.getUserId(found.client_id),
+        `Your case "${found.title}" has been closed. Final outcome: ${outcome}.`,
+        '/cases'
+    );
+
+    await ActivityLog.record(req.session.user, {
+        action: 'case_closed',
+        entityType: 'case',
+        entityId: found.case_id,
+        details: `Closed "${found.title}" with outcome ${outcome}. Summary: ${summary}`,
+    });
+
+    res.json({
+        message: `Case successfully closed with outcome: ${outcome}.`,
+    });
+}
 
 // PATCH /api/cases/:caseId/details
 async function updateDetails(req, res) {
@@ -253,4 +384,4 @@ async function updateDetails(req, res) {
     res.json({ message: 'Case details updated successfully!' });
 }
 
-module.exports = { list, create, respond, updateStatus, updateDetails };
+module.exports = { list, create, respond, updateStatus, closeCase, updateDetails };

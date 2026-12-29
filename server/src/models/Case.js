@@ -51,7 +51,7 @@ const Case = {
         return db.query(
             `SELECT c.case_id, c.title, c.case_type, c.description,
                     c.incident_date, c.parties_involved, c.desired_outcome,
-                    c.status, c.created_at, u.full_name AS other_name,
+                    c.status, c.outcome_summary, c.created_at, u.full_name AS other_name,
                     fa.fee_type, fa.amount AS fee_amount, fa.status AS agreement_status
              FROM cases c
              JOIN lawyers l ON c.lawyer_id = l.lawyer_id
@@ -134,6 +134,27 @@ const Case = {
         );
     },
 
+/**
+ * Find opposing parties in a lawyer's active cases.
+ * Used for conflict-of-interest detection (Feature #24).
+ */
+findActiveOpposingParties(lawyerId) {
+    return db.query(
+        `SELECT case_id, title, opposing_party
+         FROM cases
+         WHERE lawyer_id = ?
+           AND status IN (
+               'Awaiting Agreement',
+               'Accepted',
+               'In Progress',
+               'Waiting for Documents',
+               'Scheduled for Hearing'
+           )
+           AND opposing_party IS NOT NULL
+           AND TRIM(opposing_party) != ''`,
+        [lawyerId]
+    );
+},
     countByStatus() {
         return db.query('SELECT status, COUNT(*) AS count FROM cases GROUP BY status');
     },
