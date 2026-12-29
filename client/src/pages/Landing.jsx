@@ -31,6 +31,69 @@ function Counter({ target }) {
     return <strong ref={ref}>{value.toLocaleString()}</strong>;
 }
 
+const SLIDES = [
+    { src: '/images/bettercallsaul.jpg', alt: 'Saul Goodman' },
+    { src: '/images/cousinvinny.jpg', alt: 'My Cousin Vinny' },
+    { src: '/images/jimcarrey.jpg', alt: 'Liar Liar' },
+    { src: '/images/mattmurdock.png', alt: 'Matt Murdock' },
+];
+
+const SLIDE_MS = 3500;
+
+function HeroSlideshow() {
+    const [index, setIndex] = useState(0);
+    const [paused, setPaused] = useState(false);
+
+    useEffect(() => {
+        if (paused) return undefined;
+        const timer = setInterval(() => {
+            setIndex((current) => (current + 1) % SLIDES.length);
+        }, SLIDE_MS);
+        return () => clearInterval(timer);
+    }, [paused]);
+
+    const go = (delta) => setIndex((current) => (current + delta + SLIDES.length) % SLIDES.length);
+
+    return (
+        <div
+            className="mockup_window hero_slideshow"
+            onMouseEnter={() => setPaused(true)}
+            onMouseLeave={() => setPaused(false)}
+        >
+            <div className="mockup_header"><span /><span /><span /></div>
+            <div className="slideshow_viewport">
+                {SLIDES.map((slide, i) => (
+                    <img
+                        key={slide.src}
+                        src={slide.src}
+                        alt={slide.alt}
+                        className={`slideshow_image ${i === index ? 'active' : ''}`}
+                    />
+                ))}
+                <button type="button" className="slideshow_arrow prev" onClick={() => go(-1)} aria-label="Previous slide">
+                    ‹
+                </button>
+                <button type="button" className="slideshow_arrow next" onClick={() => go(1)} aria-label="Next slide">
+                    ›
+                </button>
+                <div className="slideshow_dots" role="tablist" aria-label="Slides">
+                    {SLIDES.map((slide, i) => (
+                        <button
+                            key={slide.src}
+                            type="button"
+                            role="tab"
+                            aria-selected={i === index}
+                            aria-label={`Show ${slide.alt}`}
+                            className={`slideshow_dot ${i === index ? 'active' : ''}`}
+                            onClick={() => setIndex(i)}
+                        />
+                    ))}
+                </div>
+            </div>
+        </div>
+    );
+}
+
 const FEATURES = [
     { icon: '⚡', title: 'Real-Time Chat', text: 'Communicate without reloading the page. Messaging is tied directly to your active case.' },
     { icon: '📅', title: 'Smart Scheduling', text: 'Book time slots that sync instantly across the platform and prevent double-bookings.' },
@@ -68,17 +131,7 @@ export default function Landing() {
                     </div>
                 </div>
                 <div className="hero_visual">
-                    <div className="mockup_window">
-                        <div className="mockup_header"><span /><span /><span /></div>
-                        <div className="mockup_body">
-                            <div className="mockup_nav" />
-                            <div className="mockup_grid">
-                                <div className="mockup_card stat_card" />
-                                <div className="mockup_card stat_card" />
-                                <div className="mockup_card chart_card" style={{ gridColumn: 'span 2' }} />
-                            </div>
-                        </div>
-                    </div>
+                    <HeroSlideshow />
                 </div>
             </section>
 
